@@ -1548,7 +1548,7 @@
                     .limit(500),
                 state.client
                     .from('profesionales')
-                    .select('id, nombre, apellidos, email, color, visible_publico')
+                    .select('id, nombre, apellidos, color, visible_publico')
                     .eq('visible_publico', true)
             ]);
 

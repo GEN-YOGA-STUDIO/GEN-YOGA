@@ -24,12 +24,20 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.6.1 — 1 dic 2026 · Incidencia
+
+- **Descripción:** Blindaje de seguridad: revocacion de RPCs privilegiadas, PII fuera del anon en profesionales, fix keystore Android en CI, CORS estricto en list-stripe-products y banner cert (ámbito: seguridad)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.6.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.6.1.md`
+
 ## v18.6.0 — 1 dic 2026 · Desarrollo
 
 - **Descripción:** Co-docencia (2 profesores en clases nuevas y actuales), duraciones personalizadas (p. ej. 2h 30min) e inscripcion manual gratuita (ámbito: clases)
 - **Validación:** npm test
 - **Tag:** `v18.6`
-- **Contabilidad B:** sin importe (0)
+- **Contabilidad B:** línea «Pendiente 150» añadida
 - **Informe:** `docs/informes/v18.6.0.md`
 
 ## v18.5.15 — 1 dic 2026 · Incidencia

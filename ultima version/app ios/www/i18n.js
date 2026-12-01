@@ -3101,12 +3101,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // CSS Style declarations for layout and high-contrast styling (completely bypassing Tailwind to avoid compiling issues)
         langDiv.style.position = 'fixed';
         
-        // Calculate marquee height dynamically to avoid overlaps
+        // Calculate marquee / cert banner offset dynamically to avoid overlaps
         const marquee = document.querySelector('.custom-marquee-bg') || document.querySelector('.animate-marquee');
+        const certBanner = document.getElementById('gy-cert-banner');
         let marqueeHeight = 0;
         if (marquee) {
             marqueeHeight = marquee.getBoundingClientRect().height;
         }
+        const certBannerHeight = certBanner ? Math.max(0, Math.round(certBanner.getBoundingClientRect().height)) : 0;
         
         const isNative = !!(document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('is-native-app'));
         const isProfilePage = window.location.pathname.includes('profile.html');
@@ -3121,7 +3123,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 langDiv.style.top = `calc(var(--gy-notch-shield-height, 42px) + ${marqueeHeight + 10}px)`;
                 langDiv.style.right = '16px';
             } else {
-                langDiv.style.top = (marqueeHeight + 16) + 'px'; // Positioned mathematically below the marquee banner
+                langDiv.style.top = (certBannerHeight + marqueeHeight + 16) + 'px'; // Positioned mathematically below cert banner & marquee
                 langDiv.style.right = '24px';
             }
             langDiv.style.bottom = 'auto';
@@ -3131,7 +3133,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 langDiv.style.top = 'calc(var(--gy-notch-shield-height, 42px) + 14px)';
                 langDiv.style.right = '16px';
             } else {
-                langDiv.style.top = '16px';
+                langDiv.style.top = (certBannerHeight + 16) + 'px';
                 langDiv.style.right = '24px';
             }
             langDiv.style.bottom = 'auto';

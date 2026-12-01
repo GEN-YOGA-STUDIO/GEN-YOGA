@@ -75,6 +75,19 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
+      - name: Preparar keystore de firma
+        working-directory: app android/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-key.jks
+          fi
+          if [ ! -s app/release-key.jks ]; then
+            echo "::error::Falta app/release-key.jks y el secreto ANDROID_KEYSTORE_BASE64; se aborta para no generar un AAB sin firmar."
+            exit 1
+          fi
+
       - name: Compilar AAB firmado
         working-directory: app android/android
         env:
