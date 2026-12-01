@@ -17,6 +17,55 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.5.1 (Build 289) — 12 ene 2026 · Parche / Rendimiento y suite de pruebas
+
+- **Ámbito:** Apps móviles nativas iOS y Android (assets web) + suite de pruebas de backend.
+- **Rendimiento:** `loading="lazy" decoding="async"` añadido a avatares/fotos cargadas dinámicamente en `profile.html` y `maestros.html` (las imágenes principales de `index.html` ya estaban optimizadas con preload + lazy).
+- **Suite de pruebas de "dolor de usuario real" (`npm run test:pain`):** 17 tests automatizados contra la base de datos real que validan concurrencia de última plaza (1 éxito/1 rechazo, sin overbooking ni doble descuento), doble clic en reservar, reglas de 1ª clase gratis (regular sí, taller/especial no, no reutilizable), cancelación dentro/fuera de plazo con bordes de ±2 min, webhooks de pago (firma inválida, idempotencia, pago no completado) y recuperación offline/sesión caducada en UI real. **17/17 en verde.**
+- **Build:** #289 (`versionCode` 289 en Android, `CURRENT_PROJECT_VERSION` 289 en iOS, `MARKETING_VERSION` 18.5).
+- **Tiendas:** Preparado para Google Play y Apple TestFlight.
+
+## v18.5.0 (Build 288) — 12 ene 2026 · Parche / Hardening de seguridad
+
+- **Ámbito:** Apps móviles nativas iOS y Android + perfil web + Edge Function `send-email-notification` (desplegada en producción).
+- **Seguridad:** la función `send-email-notification` era un relay de correo abierto (cualquier portador de la anon key podía enviar emails arbitrarios desde `hola@genyoga.studio`). Ahora exige JWT de usuario válido, solo permite destinatarios registrados en `profesionales` salvo staff/admin, fuerza remitente `@genyoga.studio` y escapa HTML en los campos de datos de la notificación.
+- **Privacidad:** eliminados 22 `console.log` de depuración de la agenda de profesor que imprimían emails, nombres y roles de usuarios en producción.
+- **Auditoría RLS verificada:** `profiles` (UPDATE por columnas: bonos/saldos no escribibles, `rol`/`email` protegidos por trigger), `reservas_yoga` (solo SELECT para usuarios; mutaciones vía RPC `SECURITY DEFINER` con validación de aforo y créditos), tablas de bonos/membresías (solo lectura propia).
+- **Build:** #288 (`versionCode` 288 en Android, `CURRENT_PROJECT_VERSION` 288 en iOS, `MARKETING_VERSION` 18.5).
+- **Tiendas:** Preparado para Google Play y Apple TestFlight.
+
+## v18.4.0 (Build 287) — 12 ene 2026 · Menor / Nueva funcionalidad
+
+- **Ámbito:** Apps móviles nativas iOS y Android + perfil web (reserva y calendario).
+- **Confirmación de reserva inolvidable:** tras reservar desde la app nativa aparece un resumen completo (clase, profesor/a, fecha/hora, dirección del estudio y saldo de bono restante) con botón de un toque **"Añadir al calendario"** (exportación `.ics` con recordatorio 1 h antes, compatible con iOS Calendar/Google Calendar vía share sheet nativo o descarga web) y acceso directo a "Mis reservas".
+- **Calendario en web:** el SweetAlert de reserva confirmada de `profile.html` ahora incluye botón "Añadir al calendario" que descarga el mismo `.ics`.
+- **Transparencia antes del clic:** las tarjetas de clase (home y horario semanal) muestran ahora qué bono/sesión se consumirá (Bono Mensual, 1 bono con saldo restante, 1ª Clase Gratis) y la ficha de detalle aclara el crédito que se utilizará antes de confirmar; la etiqueta "DISPONIBILIDAD" queda internacionalizada.
+- **Mis próximas clases:** la siguiente reserva se destaca con badge "PRÓXIMA", muestra la hora límite de cancelación con devolución de crédito (`cancelFreeUntil` / `cancelNoRefund` según corresponda) y acceso directo a "Ver detalles".
+- **i18n ES/EN:** nuevas claves en `NATIVE_I18N` (index.html) e `i18n.js` (profile.html) para todo el flujo de reserva confirmada y calendario; textos hardcodeados del modal de éxito migrados a `profileT()`.
+- **Plugins nativos nuevos:** `@capacitor/filesystem` + `@capacitor/share` (v8) para compartir el `.ics` por la hoja de compartir nativa en iOS/Android.
+- **Build:** #287 (`versionCode` 287 en Android, `CURRENT_PROJECT_VERSION` 287 en iOS, `MARKETING_VERSION` 18.4).
+- **Tiendas:** Preparado para Google Play y Apple TestFlight.
+
+## v18.3.5 (Build 286) — 1 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles nativas iOS y Android (pulido de experiencia móvil tipo app nativa).
+- **Safe areas y viewport:** respecto sistemático de `env(safe-area-inset-*)` en cabeceras fijas, sheets inferiores, modales centrados, toasts y contenedores SweetAlert; la Dynamic Island y el indicador home de iOS ya no tapan controles.
+- **Ergonomía táctil:** inputs con font-size 16px en punteros táctiles (sin zoom involuntario de Safari/WKWebView), objetivos táctiles mínimos de 44pt en controles pequeños, `touch-action: manipulation` y cierre del teclado al tocar fuera de un campo.
+- **Defectos web iOS eliminados:** tap highlight invisible, `:hover` ya no queda "pegado" tras el tap (todos los hovers de Tailwind y CSS propio limitados a `@media (hover:hover) and (pointer:fine)`), scroll horizontal accidental bloqueado y scroll chaining contenido en modales/sheets.
+- **Feedback háptico:** nuevo plugin `@capacitor/haptics` con fallback silencioso (`navigator.vibrate` solo tras gesto del usuario); hápticos en reservas, compras, toasts de éxito/error y cambio de pestaña del tabbar nativo.
+- **Teclado:** `Keyboard.resize=native` + `resizeOnFullScreen` y `style: dark` en iOS; `interactive-widget=resizes-content` en el viewport para que los botones de confirmación nunca queden tapados.
+- **Microinteracciones:** transiciones del tabbar limitadas a propiedades compositables (60fps), feedback `:active` en pestañas y sheets.
+- **Build:** #286 (`versionCode` 286 en Android, `CURRENT_PROJECT_VERSION` 286 en iOS, `MARKETING_VERSION` 18.3).
+- **Tiendas:** Preparado para Google Play y Apple TestFlight.
+
+## v18.3.4 (Build 285) — 1 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles nativas iOS y Android.
+- **Conectividad y recuperación:** Banner offline no bloqueante, reintentos seguros solo en lecturas, timeouts controlados y resincronización de sesión, saldo, reservas y parrilla de horarios al volver a primer plano.
+- **Estabilidad:** Boundary global con reintento seguro, estados de carga y vacíos orientativos, y validación de plaza/horario antes de reservar para evitar reservas de clases pasadas o llenas.
+- **Build:** #285 (`versionCode` 285 en Android, `CURRENT_PROJECT_VERSION` 285 en iOS, `MARKETING_VERSION` 18.3).
+- **Tiendas:** Preparado para Google Play y Apple TestFlight.
+
 ## v18.3.3 (Build 284) — 11 nov 2026 · Parche / Hotfix
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).

@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="application-version" content="18.5">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="application-version" content="18.6">
     <meta name="theme-color" content="#f8f6f2">
     <meta name="robots" content="noindex,nofollow">
     <meta name="description" content="El proceso de pago en GEN Yoga se ha cancelado sin realizar ningún cargo. Puedes volver a intentarlo cuando quieras.">
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.5">
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.5">
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.6">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.6">
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>Reserva Cancelada - GEN Yoga</title>
@@ -57,10 +57,10 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.5">
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.6">
     <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2" defer></script>
-    <script src="i18n.js?v=18.5"></script>
-    <script src="capacitor-bridge.js?v=18.5" defer></script>
+    <script src="i18n.js?v=18.6"></script>
+    <script src="capacitor-bridge.js?v=18.6" defer></script>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Playfair+Display:ital,wght@0,700;1,400&display=swap');
@@ -113,7 +113,7 @@
         
         <!-- Footer logo -->
         <div class="mt-8 flex flex-col items-center gap-1 text-xs text-cocoa">
-            <span id="app-version-label" class="opacity-90 text-[12px]">v18.5.15 | &copy; 2026 Gen Yoga</span>
+            <span id="app-version-label" class="opacity-90 text-[12px]">v18.6.0 | &copy; 2026 Gen Yoga</span>
             <a href="aviso-legal.html" class="hover:underline transition text-xs text-cocoa/70 inline-flex items-center py-2 min-h-[24px]" data-i18n="footer_legal">Aviso legal</a> <span class="opacity-40 text-cocoa/50">|</span> <a href="politica-privacidad.html" class="hover:underline transition text-xs text-cocoa/70 inline-flex items-center py-2 min-h-[24px]" data-i18n="footer_privacy">Política de privacidad</a>
         </div>
     </main>
@@ -141,6 +141,16 @@
                 console.warn('No se pudo limpiar el estado local del checkout:', error);
             }
             const from = urlParams.get('from') || storedCheckoutOrigin || 'tarifas';
+            const cancelledPurchaseType = urlParams.get('purchase_type') || '';
+            const isInsideNativeWebView = !!(
+                (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())
+                || window.location.protocol === 'capacitor:'
+                || window.location.protocol === 'ionic:'
+                || document.documentElement?.classList?.contains('is-native-app')
+            );
+            const nativeScheme = /Android/i.test(navigator.userAgent || '') ? 'gen.yoga.app' : 'com.genyoga.app';
+            const appReturnQs = `payment_status=cancelled&from=native_app${cancelledPurchaseType ? '&purchase_type=' + encodeURIComponent(cancelledPurchaseType) : ''}`;
+            const appReturnUrl = isInsideNativeWebView ? `index.html?${appReturnQs}` : `${nativeScheme}://index.html?${appReturnQs}`;
             
             const btnPrimary = document.getElementById('btn-primary');
             const btnSecondary = document.getElementById('btn-secondary');
@@ -152,7 +162,7 @@
                 if (!redirectMessage) return;
                 const countdown = document.createElement('span');
                 countdown.id = 'countdown-dynamic';
-                countdown.textContent = '5';
+                countdown.textContent = from === 'native_app' ? '2' : '5';
                 const prefix = tOk('cancel_redirect_to', 'Redirigiéndote a {dest} en ').replace('{dest}', destination);
                 const suffix = tOk('cancel_redirect_suffix', ' segundos...');
                 redirectMessage.replaceChildren(
@@ -164,7 +174,18 @@
             
             let redirectUrl = 'tarifas.html';
             
-            if (from === 'profile') {
+            if (from === 'native_app') {
+                redirectUrl = appReturnUrl;
+                if (btnPrimary) {
+                    btnPrimary.href = appReturnUrl;
+                    btnPrimary.textContent = tOk('cancel_btn_app', 'Volver a la App GEN Yoga');
+                }
+                if (btnSecondary) {
+                    btnSecondary.href = 'tarifas.html';
+                    btnSecondary.textContent = tOk('cancel_btn_rates', 'Volver a Tarifas');
+                }
+                setRedirectMessage(tOk('cancel_dest_app', 'tu app'));
+            } else if (from === 'profile') {
                 redirectUrl = 'profile.html';
                 if (btnPrimary) {
                     btnPrimary.href = 'profile.html';
@@ -188,7 +209,7 @@
             }
 
             // Countdown timer redirect (se cancela si el usuario pulsa un botón)
-            let seconds = 5;
+            let seconds = from === 'native_app' ? 2 : 5;
             const dynamicCountdownEl = document.getElementById('countdown-dynamic');
             let redirectInterval = null;
 
@@ -216,6 +237,6 @@
             });
         });
     </script>
-    <script src="version-badge.js?v=18.5" defer></script>
+    <script src="version-badge.js?v=18.6" defer></script>
 </body>
 </html>

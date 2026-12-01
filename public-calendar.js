@@ -19,6 +19,7 @@
     const WEEK_DAYS_BASE = 6;
     const REFRESH_INTERVAL_MS = 60_000;
     const MAX_DEEP_LINK_DAYS = 120;
+    const OFFLINE_REFRESH_DEBOUNCE_MS = 450;
     const DIRECT_SELECT = [
         'id',
         'nombre',
@@ -27,6 +28,7 @@
         'duracion_minutos',
         'capacidad_max',
         'profesor_id',
+        'profesor2_id',
         'tipo_clase',
         'tipo_clase_id',
         'metodo_pago',
@@ -84,11 +86,14 @@
             errorText: 'Comprueba tu conexión y vuelve a intentarlo.',
             retry: 'Reintentar',
             emptyTitle: 'Esta semana respira un poco más despacio',
+            emptyTitleFiltered: 'Esta combinación no tiene clases esta semana',
+            emptyClearAll: 'Quitar filtros y ver la semana siguiente',
             emptyText: 'No hay clases publicadas para esta selección.',
             emptyFiltered: 'No hay clases de esta práctica en la semana seleccionada. Puedes cambiar de semana o quitar los filtros.',
             nextWeek: 'Ver semana siguiente',
             caption: 'Horario semanal público de GEN Yoga',
             updated: 'Datos actualizados desde el estudio',
+            staleData: 'Sin conexión: se conserva la última parrilla disponible. Las plazas pueden haber cambiado.',
             timezone: 'Horario de Albacete · Europe/Madrid',
             facilitiesEyebrow: 'El espacio',
             facilitiesTitle: 'Instalaciones',
@@ -158,11 +163,14 @@
             errorText: 'Check your connection and try again.',
             retry: 'Try again',
             emptyTitle: 'A quieter week to breathe',
+            emptyTitleFiltered: 'No classes match this filter this week',
+            emptyClearAll: 'Clear filters and view next week',
             emptyText: 'There are no published classes for this selection.',
             emptyFiltered: 'There are no classes for this practice in the selected week. Change week or clear the filters.',
             nextWeek: 'View next week',
             caption: 'GEN Yoga public weekly schedule',
             updated: 'Live data from the studio',
+            staleData: 'Offline: showing the last available schedule. Spots may have changed.',
             timezone: 'Albacete time · Europe/Madrid',
             facilitiesEyebrow: 'The space',
             facilitiesTitle: 'Facilities',
@@ -274,6 +282,8 @@
         classId: null,
         selectedDay: '',
         loading: false,
+        lastBackgroundRefreshAt: 0,
+        networkTimer: null,
         error: null,
         availabilityExact: false,
         rpcAvailable: null,
@@ -574,7 +584,17 @@
             color: normaliseColor(raw?.profesor_color ?? professional?.color)
         };
         professor.slug = teacherSlug(professor);
+        const professor2 = {
+            id: safePositiveInteger(raw?.profesor2_id),
+            nombre: String(raw?.profesor2_nombre ?? raw?.profesor2?.nombre ?? '').trim(),
+            apellidos: String(raw?.profesor2_apellidos ?? raw?.profesor2?.apellidos ?? '').trim(),
+            color: normaliseColor(raw?.profesor2_color ?? raw?.profesor2?.color)
+        };
         professor.displayName = `${professor.nombre} ${professor.apellidos}`.trim() || 'GEN Yoga';
+        const professor2Name = `${professor2.nombre} ${professor2.apellidos}`.trim();
+        if (professor2Name) {
+            professor.displayName = `${professor.displayName} y ${professor2Name}`;
+        }
         if (!isPublicScheduleSlot(professor, madridStart.dateKey)) return null;
 
         const freeSpots = Number(raw?.plazas_libres);
@@ -1219,6 +1239,7 @@
         }
 
         const classes = filteredClasses();
+        const staleSuffix = state.error ? ` · ${text('staleData')}` : '';
         const refreshedAt = state.lastUpdated
             ? new Intl.DateTimeFormat(locale(), {
                 timeZone: TIME_ZONE,
@@ -1230,12 +1251,32 @@
         const countCopy = classes.length === 1
             ? text('loadedOne')
             : text('loadedMany', { count: classes.length });
-        el.status.textContent = refreshedAt
+        el.status.textContent = `${refreshedAt
             ? `${countCopy} · ${text('refreshed', { time: refreshedAt })}`
-            : countCopy;
+            : countCopy}${staleSuffix}`;
 
         if (!classes.length) {
-            el.emptyCopy.textContent = state.style || state.teacher ? text('emptyFiltered') : text('emptyText');
+            const hasFilter = Boolean(state.style || state.teacher);
+            el.emptyTitleEl = el.emptyTitleEl || el.empty.querySelector('h3');
+            el.emptyTitleEl.textContent = hasFilter ? text('emptyTitleFiltered') : text('emptyTitle');
+            el.emptyCopy.textContent = hasFilter ? text('emptyFiltered') : text('emptyText');
+            const emptyClearBtn = document.getElementById('calendar-empty-clear');
+            if (emptyClearBtn) {
+                emptyClearBtn.hidden = !hasFilter;
+                emptyClearBtn.onclick = () => el.clearFilters?.click();
+            }
+            el.emptyNext.textContent = hasFilter ? text('emptyClearAll') : text('nextWeek');
+            el.emptyNext.onclick = () => {
+                if (hasFilter) {
+                    state.style = '';
+                    state.teacher = '';
+                    state.oferta = '';
+                    state.classId = null;
+                    updateUrl('replace');
+                    renderFilters();
+                }
+                navigateWeek(7);
+            };
             el.empty.hidden = false;
             return;
         }
@@ -1332,6 +1373,28 @@
         return { start: start.toISOString(), end: end.toISOString() };
     }
 
+    async function enrichWithSecondTeachers(rawRows) {
+        if (!rawRows || !rawRows.length || !state.client) return rawRows;
+        const ids = [...new Set(rawRows.map(r => safePositiveInteger(r?.profesor2_id)).filter(Boolean))];
+        if (!ids.length) return rawRows;
+        try {
+            const { data: profs, error } = await state.client
+                .from('profesionales')
+                .select('id, nombre, apellidos, color')
+                .in('id', ids);
+            if (!error && Array.isArray(profs)) {
+                const map = new Map(profs.map(p => [Number(p.id), p]));
+                rawRows.forEach(r => {
+                    const p2 = map.get(Number(r.profesor2_id));
+                    if (p2) r.profesor2 = p2;
+                });
+            }
+        } catch (e) {
+            console.warn('No se pudieron cargar los co-profesores:', e?.message || e);
+        }
+        return rawRows;
+    }
+
     async function fetchDirectWeek(weekStart, targetMode) {
         const bounds = broadUtcBounds(weekStart);
         let query = state.client
@@ -1351,6 +1414,7 @@
 
         const { data, error } = await query;
         if (error) throw error;
+        await enrichWithSecondTeachers(data);
         const mapped = (data || [])
             .map(row => normalizeClassRow(row, false))
             .filter(Boolean)
@@ -1491,6 +1555,7 @@
             if (clasesRes.error) throw clasesRes.error;
             if (professionalsRes.error) throw professionalsRes.error;
 
+            await enrichWithSecondTeachers(clasesRes.data);
             const rawWeekClasses = (clasesRes.data || [])
                 .map(row => normalizeClassRow(row, false))
                 .filter(Boolean)
@@ -1725,7 +1790,7 @@
             console.error('No se pudo cargar el calendario público:', error);
             state.loading = false;
             state.error = error;
-            if (!silent) state.classes = [];
+            if (!silent || !state.classes.length) state.classes = [];
             render();
         }
     }
@@ -1806,6 +1871,7 @@
             .eq('activa', true)
             .maybeSingle();
         if (error) throw error;
+        await enrichWithSecondTeachers([data].filter(Boolean));
         return data ? normalizeClassRow(data, false) : null;
     }
 
@@ -1838,6 +1904,7 @@
 
         const { data, error } = await query;
         if (error) throw error;
+        await enrichWithSecondTeachers(data);
         return (data || [])
             .map(row => normalizeClassRow(row, false))
             .filter(Boolean)
@@ -1936,6 +2003,8 @@
     function stopPolling() {
         clearInterval(state.pollingTimer);
         state.pollingTimer = null;
+        clearTimeout(state.networkTimer);
+        state.networkTimer = null;
     }
 
     function setBackgroundInert(enabled) {
@@ -2297,8 +2366,38 @@
         root.addEventListener('focus', () => {
             if (state.open) loadWeek({ silent: true });
         });
+        root.addEventListener('online', () => {
+            if (state.open) loadWeek({ silent: true });
+        });
+        root.addEventListener('genyoga:network-restored', () => {
+            if (!state.open) return;
+            state.error = null;
+            loadWeek({ silent: true });
+        });
+        root.addEventListener('genyoga:app-active', () => {
+            if (!state.open) return;
+            const now = Date.now();
+            if (now - state.lastBackgroundRefreshAt >= REFRESH_INTERVAL_MS) {
+                state.lastBackgroundRefreshAt = now;
+                loadWeek({ silent: true });
+            }
+        });
         document.addEventListener('visibilitychange', () => {
-            if (state.open && document.visibilityState === 'visible') loadWeek({ silent: true });
+            if (state.open && document.visibilityState === 'visible') {
+                const now = Date.now();
+                if (now - state.lastBackgroundRefreshAt >= REFRESH_INTERVAL_MS) {
+                    state.lastBackgroundRefreshAt = now;
+                    loadWeek({ silent: true });
+                }
+            }
+        });
+        root.addEventListener('genyoga:network-error', () => {
+            if (!state.open) return;
+            clearTimeout(state.networkTimer);
+            state.networkTimer = setTimeout(() => {
+                state.networkTimer = null;
+                loadWeek({ silent: true });
+            }, OFFLINE_REFRESH_DEBOUNCE_MS);
         });
     }
 

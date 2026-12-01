@@ -39,6 +39,16 @@ interface NotificationPayload {
   }
 }
 
+function escapeLike(s: string): string {
+  return s.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+}
+
+function escapeHtml(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
 function generarHtmlNotificacion(payload: NotificationPayload): { asunto: string; html: string } {
   const remitenteOficial = 'hola@genyoga.studio'
   const profNombre = payload.datos?.profesor_nombre || 'Profesional'
@@ -268,8 +278,58 @@ serve(async (req: Request) => {
       })
     }
 
+    // ── Control de acceso ─────────────────────────────────────────────
+    // La función envía correo real desde el dominio oficial: exige una
+    // sesión de usuario válida. Cualquier usuario puede notificar a un
+    // profesional registrado (flujo reserva → aviso al profesor); solo el
+    // staff puede dirigir correos a destinatarios arbitrarios.
+    const authHeader = req.headers.get('authorization') || ''
+    const bearerToken = (authHeader.match(/^Bearer\s+(.+)$/i) || [])[1] || ''
+    const { data: authData, error: authErr } = await supabaseClient.auth.getUser(bearerToken)
+    if (authErr || !authData?.user?.id) {
+      return new Response(JSON.stringify({ ok: false, error: 'Sesión no válida.' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+    const { data: callerProfile } = await supabaseClient
+      .from('profiles')
+      .select('rol')
+      .eq('id', authData.user.id)
+      .maybeSingle()
+    const callerRole = String(callerProfile?.rol || '').toLowerCase()
+    const callerIsStaff = ['admin', 'profesor', 'trabajador', 'profesional'].includes(callerRole)
+
+    const destinatarioNorm = destinatario.trim().toLowerCase()
+    if (!callerIsStaff) {
+      const { data: profMatch, error: profMatchErr } = await supabaseClient
+        .from('profesionales')
+        .select('id')
+        .ilike('email', escapeLike(destinatarioNorm))
+        .limit(1)
+      if (profMatchErr || !profMatch || profMatch.length === 0) {
+        return new Response(JSON.stringify({ ok: false, error: 'No autorizado para este destinatario.' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+    }
+
+    // El remitente solo puede ser una dirección del dominio oficial.
+    const remitenteRaw = String(payload.remitente || '').trim().toLowerCase()
+    const remitente = /^[a-z0-9._%+-]+@genyoga\.studio$/.test(remitenteRaw)
+      ? remitenteRaw
+      : 'hola@genyoga.studio'
+
+    // Escapar campos de texto libre antes de incrustarlos en el HTML.
+    if (payload.datos && typeof payload.datos === 'object') {
+      for (const key of Object.keys(payload.datos)) {
+        const val = (payload.datos as Record<string, unknown>)[key]
+        if (typeof val === 'string') (payload.datos as Record<string, unknown>)[key] = escapeHtml(val)
+      }
+    }
+
     const { asunto, html } = generarHtmlNotificacion(payload)
-    const remitente = payload.remitente || 'hola@genyoga.studio'
     let entregaExitosa = false
     let proveedor = 'none'
     let errorDetalle: string | null = null

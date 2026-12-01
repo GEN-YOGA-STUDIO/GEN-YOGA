@@ -50,7 +50,93 @@ serve(async (req) => {
     const supabase = createAdminClient(config)
     const catalog = await getValidatedCatalog(stripe, config)
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['line_items'] })
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ['line_items', 'payment_intent'],
+    })
+    if (!session.livemode) throw new HttpError(400, 'La sesión no pertenece al entorno LIVE.')
+
+    const metadata = session.metadata || {}
+    const metaAppUserId = metadata.app_user_id || session.client_reference_id || ''
+    const metaPurchaseType = String(metadata.purchase_type || '')
+    const metaMembershipMonth = metadata.membership_month?.trim() || null
+    const fromSource = metadata.source || null
+
+    if (metadata.app && metadata.app !== 'gen_yoga') {
+      throw new HttpError(400, 'La sesión no pertenece a GEN Yoga.')
+    }
+    if (metadata.environment && metadata.environment !== 'production') {
+      throw new HttpError(400, 'La sesión no pertenece al entorno LIVE.')
+    }
+
+    const isMetaGuest = metaAppUserId === 'guest'
+    if (!isMetaGuest && metaAppUserId) {
+      const user = await getAuthenticatedUser(req, supabase, false)
+      if (user && user.id !== metaAppUserId) {
+        throw new HttpError(403, 'La sesión de pago pertenece a otro usuario.')
+      }
+    }
+
+    const paymentIntent =
+      session.payment_intent && typeof session.payment_intent === 'object'
+        ? (session.payment_intent as Stripe.PaymentIntent)
+        : null
+    const piStatus = paymentIntent?.status || null
+    const lastPaymentErrorMsg = paymentIntent?.last_payment_error?.message || null
+
+    // Estado 2: Checkout cancelado o expirado antes de completar el pago.
+    if (session.status === 'expired' || (piStatus === 'canceled' && session.payment_status !== 'paid')) {
+      return jsonResponse({
+        paymentState: 'cancelled',
+        paymentStatus: session.payment_status || 'unpaid',
+        sessionStatus: session.status,
+        paymentIntentStatus: piStatus,
+        purchaseType: metaPurchaseType,
+        membershipMonth: metaMembershipMonth,
+        claseId: metadataClaseId(metadata),
+        fromSource,
+        failureMessage: lastPaymentErrorMsg || null,
+      }, 200, headers)
+    }
+
+    // Estado 4: Error de tarjeta o intento fallido confirmado en PaymentIntent.
+    if (
+      session.payment_status !== 'paid' &&
+      (lastPaymentErrorMsg || piStatus === 'requires_payment_method') &&
+      session.status !== 'open'
+    ) {
+      return jsonResponse({
+        paymentState: 'failed',
+        paymentStatus: session.payment_status || 'unpaid',
+        sessionStatus: session.status,
+        paymentIntentStatus: piStatus,
+        purchaseType: metaPurchaseType,
+        membershipMonth: metaMembershipMonth,
+        claseId: metadataClaseId(metadata),
+        fromSource,
+        failureMessage: lastPaymentErrorMsg || 'El pago con tarjeta fue rechazado o no pudo completarse.',
+        retryUrl: session.url || null,
+      }, 200, headers)
+    }
+
+    // Estado 3: Pago pendiente / 3DS / confirmación asíncrona en curso.
+    if (session.payment_status !== 'paid' || session.status !== 'complete') {
+      const hasCardFailure = Boolean(lastPaymentErrorMsg && piStatus === 'requires_payment_method')
+      return jsonResponse({
+        paymentState: hasCardFailure ? 'failed' : 'pending_3ds',
+        paymentStatus: session.payment_status || 'unpaid',
+        sessionStatus: session.status,
+        paymentIntentStatus: piStatus,
+        requiresAction: piStatus === 'requires_action' || piStatus === 'requires_confirmation',
+        nextActionUrl: paymentIntent?.next_action?.redirect_to_url?.url || session.url || null,
+        purchaseType: metaPurchaseType,
+        membershipMonth: metaMembershipMonth,
+        claseId: metadataClaseId(metadata),
+        fromSource,
+        failureMessage: hasCardFailure ? lastPaymentErrorMsg : null,
+      }, 200, headers)
+    }
+
+    // Estado 1: Pagado y completado -> validación estricta de catálogo + importes LIVE + fulfillment idempotente.
     const purchase = validateCheckoutPurchase(session, catalog)
     const isGuest = purchase.appUserId === 'guest'
     const isGuestConsultation = isGuest && isSingleConsultation(purchase.purchaseType)
@@ -76,6 +162,7 @@ serve(async (req) => {
     // remains the idempotency boundary shared with the webhook. Guest regular
     // yoga classes keep their existing redemption flow and are fulfilled on class pick.
     const shouldFulfillOnReturn = (!isGuest || isGuestConsultation || isGuestWorkshop)
+    let tallerBooked: 'booked' | 'skipped' | 'failed' = 'skipped'
     if (shouldFulfillOnReturn) {
       const { error: fulfillError } = await supabase.rpc('stripe_fulfill_checkout', {
         p_event_id: `checkout_return:${session.id}`,
@@ -104,13 +191,15 @@ serve(async (req) => {
       }
       // BUG-1: reserva servidora del taller (idempotente; nunca falla la entrega).
       try {
-        await bookPaidTallerClass(supabase, {
+        tallerBooked = await bookPaidTallerClass(supabase, {
           userId: isGuest ? null : purchase.appUserId,
           purchaseType: purchase.purchaseType,
           paymentStatus: session.payment_status,
           claseId: metadataClaseId(session.metadata),
         })
-      } catch (_) { /* consolidado; la plaza se revisa a mano */ }
+      } catch (bookErr) {
+        console.warn('Error en bookPaidTallerClass al retorno:', bookErr instanceof Error ? bookErr.message : String(bookErr), session.id)
+      }
     }
 
     let alreadyRedeemed = false
@@ -132,6 +221,7 @@ serve(async (req) => {
     const uiIsGuest = isGuest && (!isGuestConsultation && !isGuestWorkshop || supportsGuestConsultationUi)
 
     return jsonResponse({
+      paymentState: 'paid',
       isGuest: uiIsGuest,
       purchaseIsGuest: isGuest,
       isGuestConsultation,
@@ -139,12 +229,16 @@ serve(async (req) => {
       purchaseType: purchase.purchaseType,
       membershipMonth: purchase.membershipMonth,
       claseId: metadataClaseId(session.metadata),
-      email: isGuest ? (session.customer_details?.email || '') : '',
-      phone: isGuest ? (session.customer_details?.phone || '') : '',
-      nombre: isGuest ? (nameParts[0] || '') : '',
-      apellidos: isGuest ? nameParts.slice(1).join(' ') : '',
+      tallerBooked,
+      fromSource,
+      email: isGuest && !alreadyRedeemed ? (session.customer_details?.email || '') : '',
+      phone: isGuest && !alreadyRedeemed ? (session.customer_details?.phone || '') : '',
+      nombre: isGuest && !alreadyRedeemed ? (nameParts[0] || '') : '',
+      apellidos: isGuest && !alreadyRedeemed ? nameParts.slice(1).join(' ') : '',
       alreadyRedeemed,
       paymentStatus: 'paid',
+      sessionStatus: session.status,
+      paymentIntentStatus: piStatus,
     }, 200, headers)
   } catch (error) {
     return safeErrorResponse(error, headers)

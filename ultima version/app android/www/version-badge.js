@@ -12,6 +12,9 @@
     }
 
     function cargarVersion() {
+        var isNative = !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : (window.Capacitor.getPlatform && window.Capacitor.getPlatform() !== 'web')));
+        if (isNative && document.getElementById('native-app-view')) return;
+        if (!document.querySelector('#app-version-label, #app-version-label-mobile')) return;
         fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) { if (data && data.version) pintarVersion(data.version); })

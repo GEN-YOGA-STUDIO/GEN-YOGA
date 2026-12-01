@@ -67,6 +67,19 @@ serve(async (req) => {
       const session = await stripe.checkout.sessions.retrieve(eventSession.id, {
         expand: ['line_items'],
       })
+      if (session.payment_status !== 'paid') {
+        const { error: pendErr } = await supabase.from('stripe_webhook_events').insert({
+          event_id: event.id,
+          event_type: event.type,
+          livemode: true,
+          checkout_session_id: session.id,
+          object_id: stripeObjectId(session.payment_intent) || session.id,
+        })
+        if (pendErr && pendErr.code !== '23505') {
+          console.warn('Error registrando checkout pendiente en stripe_webhook_events:', pendErr.message)
+        }
+        return jsonResponse({ received: true, pending: true }, 200)
+      }
       const purchase = validateCheckoutPurchase(session, catalog)
 
       let subscription: Stripe.Subscription | null = null
@@ -124,7 +137,44 @@ serve(async (req) => {
           claseId: metadataClaseId(session.metadata),
         })
         if (booked !== 'skipped') console.log('bookPaidTallerClass:', booked, session.id)
-      } catch (_) { /* la entrega ya está consolidada; la plaza se revisa a mano */ }
+      } catch (bookErr) {
+        console.error('Error en bookPaidTallerClass desde webhook:', bookErr instanceof Error ? bookErr.message : String(bookErr), session.id)
+      }
+    } else if (
+      event.type === 'checkout.session.async_payment_failed' ||
+      event.type === 'checkout.session.expired'
+    ) {
+      const failedSession = event.data.object as Stripe.Checkout.Session
+      const nextState = event.type === 'checkout.session.expired' ? 'cancelled' : 'failed'
+      const { error: evErr } = await supabase.from('stripe_webhook_events').insert({
+        event_id: event.id,
+        event_type: event.type,
+        livemode: true,
+        checkout_session_id: failedSession.id,
+        object_id: stripeObjectId(failedSession.payment_intent) || failedSession.id,
+      })
+      if (evErr && evErr.code !== '23505') {
+        console.warn('Error registrando fallo/expiración Checkout:', evErr.message)
+      }
+      await supabase
+        .from('stripe_purchases')
+        .update({
+          payment_state: nextState,
+          failure_reason: event.type,
+        })
+        .eq('checkout_session_id', failedSession.id)
+    } else if (event.type === 'payment_intent.payment_failed') {
+      const failedPi = event.data.object as Stripe.PaymentIntent
+      const { error: piEvErr } = await supabase.from('stripe_webhook_events').insert({
+        event_id: event.id,
+        event_type: event.type,
+        livemode: true,
+        checkout_session_id: null,
+        object_id: failedPi.id,
+      })
+      if (piEvErr && piEvErr.code !== '23505') {
+        console.warn('Error registrando payment_intent.payment_failed:', piEvErr.message)
+      }
     } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
       const invoice = event.data.object as Stripe.Invoice
       if (!invoice.livemode || invoice.currency.toLowerCase() !== 'eur') {
@@ -177,13 +227,16 @@ serve(async (req) => {
       // Disputas: solo se registran (decide una persona; ver S1).
       const dispute = event.data.object as Stripe.Dispute
       console.warn('Disputa Stripe:', event.type, dispute.id, dispute.amount, dispute.currency)
-      await supabase.from('stripe_webhook_events').insert({
+      const { error: disputeEvErr } = await supabase.from('stripe_webhook_events').insert({
         event_id: event.id,
         event_type: event.type,
         livemode: true,
         checkout_session_id: null,
         object_id: dispute.id,
       })
+      if (disputeEvErr && disputeEvErr.code !== '23505') {
+        console.warn('Error registrando disputa Stripe:', disputeEvErr.message)
+      }
     }
 
     return jsonResponse({ received: true }, 200)
@@ -216,56 +269,73 @@ async function applyChargeRefund(
       .from('stripe_purchases')
       .update({ refunded_at: new Date().toISOString(), refund_id: refundId })
       .eq('checkout_session_id', p.checkout_session_id)
-    // Reembolso total: anular solo lo que aportaron sus packs (sin tocar
-    // bonos manuales: se resta, no se recalcula).
+    // Reembolso total: revocar transaccionalmente vía RPC (packs, bonos mensuales,
+    // ilimitado, clase especial, consultas y asiento en credit_ledger), con fallback seguro.
     if ((p.amount_total || 0) > 0 && refunded >= (p.amount_total || 0)) {
-      const { data: packs } = await supabase
-        .from('class_credit_packs')
-        .select('id,credits_remaining,user_id')
-        .eq('checkout_session_id', p.checkout_session_id)
-      let voided = 0
-      for (const pack of packs || []) {
-        voided += Number(pack.credits_remaining) || 0
-      }
-      if (voided > 0) {
-        await supabase
+      const { error: rpcErr } = await supabase.rpc('stripe_revoke_refund', {
+        p_checkout_session_id: p.checkout_session_id,
+        p_payment_intent_id: pi,
+        p_refund_id: refundId,
+        p_reason: event.type,
+      })
+      if (rpcErr) {
+        console.warn('Fallback refund cleanup (stripe_revoke_refund):', rpcErr.message)
+        const { data: packs } = await supabase
           .from('class_credit_packs')
-          .update({ credits_remaining: 0 })
+          .select('id,credits_remaining,user_id')
           .eq('checkout_session_id', p.checkout_session_id)
-      }
-      if (voided > 0 && p.user_id) {
-        const { data: prof } = await supabase
-          .from('profiles')
-          .select('bonos')
-          .eq('id', p.user_id)
-          .maybeSingle()
-        if (prof) {
-          await supabase
-            .from('profiles')
-            .update({ bonos: Math.max(0, (Number(prof.bonos) || 0) - voided) })
-            .eq('id', p.user_id)
+        let voided = 0
+        for (const pack of packs || []) {
+          voided += Number(pack.credits_remaining) || 0
         }
+        if (voided > 0) {
+          await supabase
+            .from('class_credit_packs')
+            .update({ credits_remaining: 0 })
+            .eq('checkout_session_id', p.checkout_session_id)
+        }
+        if (voided > 0 && p.user_id) {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('bonos')
+            .eq('id', p.user_id)
+            .maybeSingle()
+          if (prof) {
+            await supabase
+              .from('profiles')
+              .update({ bonos: Math.max(0, (Number(prof.bonos) || 0) - voided) })
+              .eq('id', p.user_id)
+          }
+        }
+        await supabase.from('monthly_membership_periods').delete().eq('checkout_session_id', p.checkout_session_id)
+        await supabase.from('unlimited_membership_periods').delete().eq('checkout_session_id', p.checkout_session_id)
       }
     } else {
       console.warn('Reembolso parcial, revisión humana:', refundId, refunded, p.checkout_session_id)
     }
-    await supabase.from('stripe_webhook_events').insert({
+    const { error: refEvErr } = await supabase.from('stripe_webhook_events').insert({
       event_id: `${event.id}:${p.checkout_session_id}`,
       event_type: event.type,
       livemode: true,
       checkout_session_id: p.checkout_session_id,
       object_id: charge.id,
     })
+    if (refEvErr && refEvErr.code !== '23505') {
+      console.warn('Error registrando evento de reembolso:', refEvErr.message)
+    }
   }
   if (!purchases || purchases.length === 0) {
     console.warn('Reembolso sin compra registrada:', refundId, pi)
-    await supabase.from('stripe_webhook_events').insert({
+    const { error: missRefErr } = await supabase.from('stripe_webhook_events').insert({
       event_id: event.id,
       event_type: event.type,
       livemode: true,
       checkout_session_id: null,
       object_id: charge.id,
     })
+    if (missRefErr && missRefErr.code !== '23505') {
+      console.warn('Error registrando evento de reembolso huérfano:', missRefErr.message)
+    }
   }
 }
 

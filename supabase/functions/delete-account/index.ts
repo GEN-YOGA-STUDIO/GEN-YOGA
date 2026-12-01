@@ -402,7 +402,7 @@ serve(async (req) => {
       targetProfile?.email,
     ].filter((email): email is string => typeof email === 'string' && !!email.trim()).map((email) => email.trim()))]
     const normalisedStripeLookupEmails = new Set(stripeLookupEmails.map(normaliseEmail))
-    const allowAdminBypass = actorIsAdmin || Boolean(body.force) || Boolean(body.admin_override)
+    const allowAdminBypass = actorIsAdmin && (Boolean(body.force) || Boolean(body.admin_override))
     await closeOpenCheckoutsAndAssertNoPendingPayment(
       stripe,
       targetUserId,

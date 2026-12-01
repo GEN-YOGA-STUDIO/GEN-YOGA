@@ -311,7 +311,8 @@ export type ValidatedPurchase = {
   membershipMonth: string | null
 }
 
-const catalogCache = new Map<string, Promise<ValidatedCatalog>>()
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000
+const catalogCache = new Map<string, { promise: Promise<ValidatedCatalog>; expiresAt: number }>()
 const PRODUCTION_SITE_ORIGIN = 'https://genyoga.studio'
 export const CERT_PAYMENT_ORIGINS: ReadonlyArray<string> = [
   'https://gen-yoga-studio.github.io',
@@ -626,13 +627,16 @@ export function getValidatedCatalog(
     config.priceBonoIlimitado,
     config.priceBonoMensual,
   ].join(':')
-  let promise = catalogCache.get(cacheKey)
-  if (!promise) {
-    promise = loadAndValidateCatalog(stripe, config)
-    catalogCache.set(cacheKey, promise)
-    promise.catch(() => catalogCache.delete(cacheKey))
+  let cached = catalogCache.get(cacheKey)
+  if (!cached || cached.expiresAt <= Date.now()) {
+    const promise = loadAndValidateCatalog(stripe, config)
+    cached = { promise, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS }
+    catalogCache.set(cacheKey, cached)
+    promise.catch(() => {
+      if (catalogCache.get(cacheKey)?.promise === promise) catalogCache.delete(cacheKey)
+    })
   }
-  return promise
+  return cached.promise
 }
 
 export function corsHeaders(req: Request, config: CorsConfig): Record<string, string> {
@@ -663,7 +667,9 @@ export function getRequestOrigin(req: Request): string | null {
     try {
       const parsed = new URL(referer)
       return parsed.origin !== 'null' ? parsed.origin : `${parsed.protocol}//${parsed.host}`
-    } catch {}
+    } catch (urlErr) {
+      console.warn('[getRequestOrigin] referer parse skip:', urlErr instanceof Error ? urlErr.message : String(urlErr))
+    }
   }
   return null
 }
@@ -778,8 +784,19 @@ export function metadataClaseId(metadata: unknown): number | null {
   return Number.isInteger(n) && (n as number) > 0 ? (n as number) : null
 }
 
+function madridMonthStartSqlDate(isoDate: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date(isoDate))
+  const yyyy = parts.find((p) => p.type === 'year')?.value || new Date(isoDate).toISOString().slice(0, 4)
+  const mm = parts.find((p) => p.type === 'month')?.value || new Date(isoDate).toISOString().slice(5, 7)
+  return `${yyyy}-${mm}-01`
+}
+
 export async function bookPaidTallerClass(
-  supabase: { from: (table: string) => any },
+  supabase: { from: (table: string) => any; rpc?: (fn: string, params: Record<string, unknown>) => Promise<{ data?: any; error?: any }> },
   args: { userId: string | null; purchaseType: string; paymentStatus: string; claseId: number | null },
 ): Promise<'booked' | 'skipped' | 'failed'> {
   const { userId, purchaseType, paymentStatus, claseId } = args
@@ -790,6 +807,26 @@ export async function bookPaidTallerClass(
   const isTaller = t === 'taller' || t.includes('taller') || t === PURCHASE_TYPES.TALLER_FORMACION.toLowerCase()
   const isEspecial = t === 'clase_especial' || t.includes('especial')
   if (!isTaller && !isEspecial) return 'skipped'
+
+  // Ruta principal atómica en Postgres (FOR UPDATE + cálculo mes en Europe/Madrid)
+  if (typeof supabase.rpc === 'function') {
+    try {
+      const { data: rpcStatus, error: rpcErr } = await supabase.rpc('stripe_book_paid_taller_class', {
+        p_clase_id: claseId,
+        p_user_id: userId,
+        p_purchase_type: purchaseType,
+      })
+      if (!rpcErr && (rpcStatus === 'booked' || rpcStatus === 'skipped' || rpcStatus === 'failed')) {
+        return rpcStatus
+      }
+      if (rpcErr && !/does not exist|schema cache|function public\.stripe_book_paid_taller_class/i.test(rpcErr.message || '')) {
+        console.warn('[bookPaidTallerClass] fallback tras error RPC:', rpcErr.message)
+      }
+    } catch (rpcCatchErr) {
+      console.warn('[bookPaidTallerClass] excepción RPC, usando fallback:', rpcCatchErr)
+    }
+  }
+
   try {
     const { data: clase } = await supabase
       .from('clases')
@@ -823,7 +860,7 @@ export async function bookPaidTallerClass(
     if (((occ as unknown[]) || []).length >= cap) return 'skipped'
 
     if (isEspecial) {
-      const classMonth = new Date(clase.fecha_inicio).toISOString().slice(0, 7) + '-01'
+      const classMonth = madridMonthStartSqlDate(clase.fecha_inicio)
       const { data: bEsp } = await supabase
         .from('bonos_clases_especiales')
         .select('id, saldo')
@@ -841,16 +878,23 @@ export async function bookPaidTallerClass(
       const { error } = await supabase
         .from('reservas_yoga')
         .insert({ clase_id: claseId, user_id: userId, estado: 'confirmada', bono_descontado: true, tipo_reserva: 'clase_especial' })
-      if (error) return 'failed'
+      if (error) {
+        console.error('[bookPaidTallerClass] error insert clase_especial:', error.message, { claseId, userId })
+        return 'failed'
+      }
       return 'booked'
     } else {
       const { error } = await supabase
         .from('reservas_yoga')
         .insert({ clase_id: claseId, user_id: userId, estado: 'confirmada' })
-      if (error) return 'failed'
+      if (error) {
+        console.error('[bookPaidTallerClass] error insert taller:', error.message, { claseId, userId })
+        return 'failed'
+      }
       return 'booked'
     }
-  } catch (_) {
+  } catch (err) {
+    console.error('[bookPaidTallerClass] unexpected error:', err instanceof Error ? err.message : String(err), { claseId, userId })
     return 'failed'
   }
 }

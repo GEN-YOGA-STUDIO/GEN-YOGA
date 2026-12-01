@@ -358,13 +358,15 @@ h1, h2, h3, h4, h5, h6, .brand-font {
             display: none; /* Hide underline effect */
         }
 
-        .group:hover .nav-link-strike::after {
-            transform: scaleX(0);
-        }
+        @media (hover: hover) and (pointer: fine) {
+            .group:hover .nav-link-strike::after {
+                transform: scaleX(0);
+            }
 
-        .group:hover .nav-link-strike {
-            transform: scale(1.25);
-            /* scale up on hover instead of underline */
+            .group:hover .nav-link-strike {
+                transform: scale(1.25);
+                /* scale up on hover instead of underline */
+            }
         }
 
         .hover-image-container {
@@ -431,9 +433,11 @@ h1, h2, h3, h4, h5, h6, .brand-font {
             cursor: pointer !important;
         }
 
-        .swal2-popup .swal2-styled.swal2-confirm:hover {
-            background-color: #76704b !important;
-            transform: translateY(-1px) !important;
+        @media (hover: hover) and (pointer: fine) {
+            .swal2-popup .swal2-styled.swal2-confirm:hover {
+                background-color: #76704b !important;
+                transform: translateY(-1px) !important;
+            }
         }
 
         .swal2-popup .swal2-styled.swal2-cancel {
@@ -447,9 +451,11 @@ h1, h2, h3, h4, h5, h6, .brand-font {
             cursor: pointer !important;
         }
 
-        .swal2-popup .swal2-styled.swal2-cancel:hover {
-            background-color: #d1d5db !important;
-            color: #1f2937 !important;
+        @media (hover: hover) and (pointer: fine) {
+            .swal2-popup .swal2-styled.swal2-cancel:hover {
+                background-color: #d1d5db !important;
+                color: #1f2937 !important;
+            }
         }
 
         .swal2-popup .swal2-styled.swal2-deny {
@@ -463,8 +469,10 @@ h1, h2, h3, h4, h5, h6, .brand-font {
             cursor: pointer !important;
         }
 
-        .swal2-popup .swal2-styled.swal2-deny:hover {
-            background-color: #dc2626 !important;
+        @media (hover: hover) and (pointer: fine) {
+            .swal2-popup .swal2-styled.swal2-deny:hover {
+                background-color: #dc2626 !important;
+            }
         }
 
 /* ======================================================= */
@@ -520,6 +528,9 @@ body {
 html.is-native-app {
     --gy-notch-shield-height: max(env(safe-area-inset-top, 0px), 44px);
 }
+html.is-native-app.is-android-app {
+    --gy-notch-shield-height: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px), 0px);
+}
 
 html.is-native-app .gy-notch-shield {
     position: fixed;
@@ -563,6 +574,101 @@ html.is-native-app .swal2-container,
 html.is-native-app div[id^="modal-"],
 html.is-native-app .modal-backdrop {
     padding-top: max(calc(var(--gy-notch-shield-height) + 8px), 16px) !important;
+    padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 16px), calc(var(--safe-area-inset-bottom, 0px) + 16px), 24px) !important;
+    padding-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px), 12px) !important;
+    padding-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px), 12px) !important;
+}
+
+/* ======================================================= */
+/* iOS / TOUCH POLISH — tap targets, keyboard zoom,        */
+/* scroll chaining y safe areas. Solo punteros táctiles    */
+/* (móvil/tablet); escritorio no se ve afectado.           */
+/* ======================================================= */
+@media (pointer: coarse) {
+    html,
+    body,
+    a,
+    button,
+    [role="button"],
+    input,
+    select,
+    textarea,
+    summary,
+    label {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    a,
+    button,
+    [role="button"],
+    input,
+    select,
+    textarea,
+    summary {
+        touch-action: manipulation;
+    }
+
+    /* Evita el zoom automático de Safari/WKWebView al enfocar
+       campos con font-size < 16px */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="image"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* Objetivos táctiles mínimos de 44pt en controles pequeños */
+    button.h-8,
+    a.h-8,
+    [role="button"].h-8,
+    button.h-9,
+    a.h-9,
+    [role="button"].h-9 {
+        min-height: 44px;
+    }
+    button.w-8,
+    a.w-8,
+    [role="button"].w-8,
+    button.w-9,
+    a.w-9,
+    [role="button"].w-9 {
+        min-width: 44px;
+    }
+
+    /* Contenedores desplazables: evita que el scroll "se escape"
+       hacia la página (scroll chaining) al llegar al borde */
+    .overflow-y-auto,
+    .overflow-auto,
+    .overflow-scroll,
+    .native-content,
+    .native-sheet-body,
+    .swal2-html-container,
+    .gy-calendar,
+    .modal-content,
+    .profile-table-scroll {
+        overscroll-behavior: contain;
+    }
+}
+
+/* Solo apps nativas: sin rebote elástico ni pull-to-refresh del
+   WebView; el scroll se siente como app (sin scroll horizontal) */
+html.is-native-app {
+    overscroll-behavior: none;
+}
+html.is-native-app body {
+    overscroll-behavior: none;
+    overflow-x: clip;
+}
+@media (pointer: coarse) {
+    html {
+        overflow-x: clip;
+    }
+}
+
+/* Modal cards centrados (profile.html): en nativo respetan la
+   Dynamic Island y el indicador inferior del iPhone / barra Android */
+html.is-native-app .gy-modal-safe {
+    max-height: calc(100dvh - var(--gy-notch-shield-height, 0px) - max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) - 2rem) !important;
+    padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem), calc(var(--safe-area-inset-bottom, 0px) + 1rem)) !important;
 }
 
 @tailwind base;

@@ -119,12 +119,13 @@ const VECTORS = [
 
 // Helpers de profile.html.
 {
-  const names = ['safeParseDate', 'formatDateLocal', 'madridShifted', 'madridDateKey', 'madridTime', 'madridWeekdayIdx', 'madridHour'];
+  const names = ['safeParseDate', 'formatDateLocal', 'madridParts', 'madridShifted', 'madridDateKey', 'madridTime', 'madridWeekdayIdx', 'madridHour', 'madridMinute'];
   const missing = names.filter((n) => !extractFn(profile, n));
   if (missing.length > 0) {
     fail(`profile.html: faltan helpers Madrid (${missing.join(', ')})`);
   } else {
-    const code = names.map((n) => extractFn(profile, n)).join('\n');
+    const mapDecl = profile.match(/const MADRID_WEEKDAY_MAP = Object\.freeze\(\{[^}]+\}\);/)?.[0] || '';
+    const code = mapDecl + '\n' + names.map((n) => extractFn(profile, n)).join('\n');
     const ctx = createContext({});
     new Script(`${code}; this.__h = { madridDateKey, madridTime, madridWeekdayIdx, madridHour };`).runInContext(ctx);
     const h = ctx.__h;

@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.6.0 — 1 dic 2026 · Desarrollo
+
+- **Descripción:** Co-docencia (2 profesores en clases nuevas y actuales), duraciones personalizadas (p. ej. 2h 30min) e inscripcion manual gratuita (ámbito: clases)
+- **Validación:** npm test
+- **Tag:** `v18.6`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.6.0.md`
+
 ## v18.5.15 — 1 dic 2026 · Incidencia
 
 - **Descripción:** Permitir crear clases regulares de yoga tambien los sabados y domingos sin restriccion de lunes a viernes (ámbito: clases)

@@ -9,9 +9,15 @@
                 || window.location.protocol === 'capacitor:'
                 || window.location.protocol === 'ionic:'
                 || (window.location.hostname === 'localhost' && !window.location.port && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+            var isAndroid = isNative && (
+                (window.Capacitor && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android') ||
+                /Android/i.test(navigator.userAgent || '')
+            );
             if (isNative) {
                 if (document.documentElement) {
                     document.documentElement.classList.add('is-native-app');
+                    if (isAndroid) document.documentElement.classList.add('is-android-app');
+                    else document.documentElement.classList.remove('is-android-app');
                 }
                 var metaTheme = document.querySelector('meta[name="theme-color"]');
                 if (metaTheme) {
@@ -972,6 +978,14 @@ const translations = {
         "alert_reserve_suelta": "¿Quieres reservar esta clase usando <b>uno de tus bonos</b>?",
         "alert_booking_confirmed": "¡Clase Reservada!",
         "alert_booking_confirmed_desc": "Tu esterilla te espera. Namasté. 🙏",
+        "booking_confirmed_title": "¡Plaza Confirmada con Éxito!",
+        "booking_confirmed_sub": "¡Estás oficialmente apuntado/a a esta sesión!",
+        "booking_confirmed_footer": "Tu esterilla te espera en el estudio. Namasté. 🙏",
+        "booking_teacher_label": "Profesor/a",
+        "booking_datetime_label": "Fecha y hora",
+        "booking_great_thanks": "Genial, gracias",
+        "booking_add_to_calendar": "📅 Añadir al calendario",
+        "booking_calendar_added": "Evento añadido a tu calendario",
         "alert_cancel_confirmed": "Reserva cancelada. Saldo actualizado.",
         "btn_reserve": "RESERVAR",
         "btn_no_balance": "Sin Saldo",
@@ -1043,6 +1057,7 @@ const translations = {
         "rates_events_subtitle_taller": "Con {teacher} · {duration}",
         "rates_events_subtitle_special": "Con {teacher} · Sesión Temática ({duration} min)",
         "rates_events_duration_hours": "2 Horas de Inmersión",
+        "rates_events_duration_hm": "{hours}h {minutes}min de Inmersión",
         "rates_events_duration_minutes": "{duration} Minutos de Inmersión",
         "rates_events_price_taller": "/ plaza ({duration} min)",
         "rates_events_price_special": "/ plaza (o con Bono Ilimitado)",
@@ -1076,6 +1091,18 @@ const translations = {
         "success_done_message": "Stripe ha confirmado tu compra. Tu cuenta se actualizará automáticamente; si aún no ves el nuevo saldo al entrar en tu perfil, recarga la página tranquilamente.",
         "success_redirecting": "Redirigiéndote a tu perfil en <span id=\"countdown\">5</span> segundos...",
         "success_go_profile": "Ir a mi Perfil",
+        "success_go_app": "Volver a la App GEN Yoga",
+        "success_pending_title": "Pago pendiente de confirmación",
+        "success_pending_message": "Tu banco está completando la autorización (3D Secure o verificación en curso). No repitas el pago: actualizaremos tus créditos en cuanto Stripe lo confirme.",
+        "success_pending_action_btn": "Completar verificación 3D Secure",
+        "success_pending_refresh_btn": "Comprobar estado ahora",
+        "success_failed_title": "No se pudo completar el pago",
+        "success_failed_default": "La tarjeta fue rechazada o la autorización falló. No se ha realizado ningún cargo.",
+        "success_failed_retry_btn": "Reintentar pago",
+        "success_cancelled_title": "Pago cancelado",
+        "success_cancelled_message": "Cancelaste el proceso antes de confirmar el cobro o la sesión expiró. No se ha realizado ningún cargo.",
+        "cancel_btn_app": "Volver a la App GEN Yoga",
+        "cancel_dest_app": "tu app",
         "success_manage_invoices": "Gestionar mis Facturas / Suscripción",
         "success_error_invalid_session": "El enlace no contiene una sesión de pago LIVE válida. No se ha confirmado ninguna compra.",
         "success_guest_title": "¡Clase Adquirida!",
@@ -1314,7 +1341,34 @@ const translations = {
         "profile_consult_redeem_group_spot": "¿Deseas canjearlo para confirmar tu plaza en",
         "profile_consult_redeem_appointment": "¿Deseas canjearla para confirmar tu cita para",
         "profile_consult_for_zero": "a 0 €?",
-        "profile_consult_free_simple": "¿Quieres reservar tu plaza para esta"
+        "profile_consult_free_simple": "¿Quieres reservar tu plaza para esta",
+        "auth_err_required_fields": "Completa todos los campos obligatorios.",
+        "auth_err_invalid_email": "Introduce un correo electrónico válido (ej: nombre@dominio.com).",
+        "auth_err_invalid_phone": "El teléfono móvil debe tener exactamente 9 dígitos numéricos (ej: 612345678).",
+        "auth_err_invalid_identifier": "Introduce un correo electrónico válido o un teléfono móvil de 9 dígitos.",
+        "auth_err_password_min": "La contraseña debe tener entre 8 y 128 caracteres.",
+        "auth_err_invalid_names": "Revisa el nombre y los apellidos (sin símbolos no permitidos).",
+        "auth_err_invalid_code": "Introduce el código de 6 dígitos que te hemos enviado por email.",
+        "auth_err_code_wrong": "Código incorrecto o caducado. Pide uno nuevo e inténtalo de nuevo.",
+        "auth_err_phone_recovery_only_email": "La recuperación online solo funciona con tu email registrado (no hay SMS). Si te registraste con teléfono, pide el reseteo en recepción.",
+        "auth_err_no_connection": "No hay conexión con el servidor. Comprueba tu red e inténtalo de nuevo.",
+        "auth_err_rate_limit": "Demasiados intentos en poco tiempo. Espera unos minutos antes de volver a intentarlo.",
+        "auth_err_email_not_confirmed": "Tu correo aún no está confirmado. Revisa tu bandeja de entrada o spam.",
+        "auth_err_user_exists": "Ya existe una cuenta registrada con esos datos. Prueba a iniciar sesión.",
+        "auth_session_expired_notice": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar.",
+        "delete_acc_confirm_title": "¿Eliminar tu cuenta definitivamente?",
+        "delete_acc_confirm_body": "Esta acción eliminará permanentemente tu acceso, perfil, saldos, reservas activas y grupos. No se puede deshacer.",
+        "delete_acc_confirm_stripe_warn": "Si tienes una suscripción de Stripe activa, primero debes cancelarla y esperar a que finalice.",
+        "delete_acc_confirm_btn": "Sí, eliminar mi cuenta",
+        "delete_acc_invalid_session_title": "Sesión no válida",
+        "delete_acc_invalid_session_text": "Vuelve a iniciar sesión antes de eliminar la cuenta.",
+        "delete_acc_type_email_title": "Confirmar eliminación",
+        "delete_acc_type_email_text": "Por favor, escribe tu correo electrónico para confirmar que deseas eliminar tu cuenta permanentemente:",
+        "delete_acc_type_phone_text": "Tu cuenta se creó con teléfono móvil. Escribe tu teléfono de 9 dígitos (o tu identificador de cuenta) para confirmar la eliminación permanente:",
+        "delete_acc_mismatch_text": "El identificador introducido no coincide con tu cuenta. La eliminación ha sido cancelada.",
+        "delete_acc_deleting_title": "Eliminando cuenta...",
+        "delete_acc_done_title": "Cuenta eliminada",
+        "delete_acc_done_text": "Tu acceso, perfil y datos personales han sido eliminados."
     },
     en: {
         // Navigation & Menu
@@ -2240,6 +2294,14 @@ const translations = {
         "alert_reserve_suelta": "Do you want to book this class using <b>one of your class credits</b>?",
         "alert_booking_confirmed": "Class Booked!",
         "alert_booking_confirmed_desc": "Your yoga mat awaits you. Namaste. 🙏",
+        "booking_confirmed_title": "Booking Confirmed!",
+        "booking_confirmed_sub": "You are officially signed up for this session!",
+        "booking_confirmed_footer": "Your yoga mat awaits you at the studio. Namaste. 🙏",
+        "booking_teacher_label": "Teacher",
+        "booking_datetime_label": "Date & time",
+        "booking_great_thanks": "Great, thanks",
+        "booking_add_to_calendar": "📅 Add to calendar",
+        "booking_calendar_added": "Event added to your calendar",
         "alert_cancel_confirmed": "Booking cancelled. Balance updated.",
         "btn_reserve": "BOOK NOW",
         "btn_no_balance": "No Balance",
@@ -2311,6 +2373,7 @@ const translations = {
         "rates_events_subtitle_taller": "With {teacher} · {duration}",
         "rates_events_subtitle_special": "With {teacher} · Themed Session ({duration} min)",
         "rates_events_duration_hours": "2 Hours of Immersion",
+        "rates_events_duration_hm": "{hours}h {minutes}min of Immersion",
         "rates_events_duration_minutes": "{duration} Minutes of Immersion",
         "rates_events_price_taller": "/ spot ({duration} min)",
         "rates_events_price_special": "/ spot (or with the Unlimited Pass)",
@@ -2344,6 +2407,18 @@ const translations = {
         "success_done_message": "Stripe has confirmed your purchase. Your account will update automatically; if you still do not see the new balance when you open your profile, simply reload the page.",
         "success_redirecting": "Redirecting you to your profile in <span id=\"countdown\">5</span> seconds...",
         "success_go_profile": "Go to my profile",
+        "success_go_app": "Back to GEN Yoga App",
+        "success_pending_title": "Payment pending confirmation",
+        "success_pending_message": "Your bank is completing authorization (3D Secure or verification in progress). Do not pay again: we will sync your credits once Stripe confirms.",
+        "success_pending_action_btn": "Complete 3D Secure check",
+        "success_pending_refresh_btn": "Check status now",
+        "success_failed_title": "Payment could not be completed",
+        "success_failed_default": "Your card was declined or authorization failed. No charge was made.",
+        "success_failed_retry_btn": "Try payment again",
+        "success_cancelled_title": "Payment cancelled",
+        "success_cancelled_message": "You cancelled before confirming payment or the session expired. No charge was made.",
+        "cancel_btn_app": "Back to GEN Yoga App",
+        "cancel_dest_app": "your app",
         "success_manage_invoices": "Manage my invoices / subscription",
         "success_error_invalid_session": "The link does not contain a valid LIVE payment session. No purchase has been confirmed.",
         "success_guest_title": "Class Purchased!",
@@ -2582,7 +2657,34 @@ const translations = {
         "profile_consult_redeem_group_spot": "Do you want to redeem it to confirm your place in",
         "profile_consult_redeem_appointment": "Do you want to redeem it to confirm your appointment for",
         "profile_consult_for_zero": "for €0?",
-        "profile_consult_free_simple": "Do you want to book your place for this"
+        "profile_consult_free_simple": "Do you want to book your place for this",
+        "auth_err_required_fields": "Please fill in all required fields.",
+        "auth_err_invalid_email": "Enter a valid email address (e.g. name@domain.com).",
+        "auth_err_invalid_phone": "Mobile phone must contain exactly 9 numeric digits (e.g. 612345678).",
+        "auth_err_invalid_identifier": "Enter a valid email address or a 9-digit mobile phone number.",
+        "auth_err_password_min": "Password must be between 8 and 128 characters long.",
+        "auth_err_invalid_names": "Check your first and last name (no disallowed symbols).",
+        "auth_err_invalid_code": "Enter the 6-digit code sent to your email.",
+        "auth_err_code_wrong": "Incorrect or expired code. Request a new one and try again.",
+        "auth_err_phone_recovery_only_email": "Online recovery only works with a registered email (no SMS). If you registered with your phone, please ask at reception.",
+        "auth_err_no_connection": "Cannot reach the server. Check your connection and try again.",
+        "auth_err_rate_limit": "Too many attempts. Please wait a few minutes before trying again.",
+        "auth_err_email_not_confirmed": "Your email is not confirmed yet. Check your inbox or spam folder.",
+        "auth_err_user_exists": "An account with these details already exists. Try signing in.",
+        "auth_session_expired_notice": "Your session has expired. Please sign in again to continue.",
+        "delete_acc_confirm_title": "Permanently delete your account?",
+        "delete_acc_confirm_body": "This action will permanently delete your access, profile, balances, active bookings and groups. This cannot be undone.",
+        "delete_acc_confirm_stripe_warn": "If you have an active Stripe subscription, you must cancel it and wait until it ends first.",
+        "delete_acc_confirm_btn": "Yes, delete my account",
+        "delete_acc_invalid_session_title": "Invalid session",
+        "delete_acc_invalid_session_text": "Please sign in again before deleting your account.",
+        "delete_acc_type_email_title": "Confirm deletion",
+        "delete_acc_type_email_text": "Please type your email address to confirm permanent account deletion:",
+        "delete_acc_type_phone_text": "Your account was created with a mobile phone. Type your 9-digit phone number (or account identifier) to confirm permanent deletion:",
+        "delete_acc_mismatch_text": "The entered identifier does not match your account. Deletion was cancelled.",
+        "delete_acc_deleting_title": "Deleting account...",
+        "delete_acc_done_title": "Account deleted",
+        "delete_acc_done_text": "Your access, profile and personal data have been removed."
     }
 };
 
@@ -2608,10 +2710,22 @@ window.translateProfessional = translateProfessional;
 
 function safeGetItem(key, fallback) {
     try {
-        return localStorage.getItem(key) || fallback;
-    } catch (e) {
-        return fallback;
+        var val = localStorage.getItem(key);
+        if (val !== null && val !== undefined && val !== '') return val;
+    } catch (e) { /* fallback abajo */ }
+    if (key === 'yoga-lang') {
+        try {
+            var match = document.cookie.match(/(?:^|;\s*)gy_lang=(es|en)(?:;|$)/);
+            if (match && (match[1] === 'es' || match[1] === 'en')) return match[1];
+        } catch (e) {}
+        try {
+            if (window.name && window.name.indexOf('__gy_lang=') !== -1) {
+                var wn = window.name.match(/__gy_lang=(es|en)\b/);
+                if (wn) return wn[1];
+            }
+        } catch (e) {}
     }
+    return fallback;
 }
 
 function safeSetItem(key, value) {
@@ -2619,6 +2733,18 @@ function safeSetItem(key, value) {
         localStorage.setItem(key, value);
     } catch (e) {
         // Safe fallback for sandboxed preview windows
+    }
+    if (key === 'yoga-lang' && (value === 'es' || value === 'en')) {
+        try {
+            if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+                var secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+                document.cookie = 'gy_lang=' + encodeURIComponent(value) + '; path=/; max-age=31536000; SameSite=Lax' + secureAttr;
+            }
+        } catch (e) {}
+        try {
+            var baseName = String(window.name || '').replace(/__gy_lang=(es|en);?/g, '');
+            window.name = baseName + '__gy_lang=' + value + ';';
+        } catch (e) {}
     }
 }
 
@@ -2630,12 +2756,25 @@ function safeRemoveItem(key) {
     }
 }
 
-let currentLang = safeGetItem('yoga-lang', 'es');
-if (currentLang !== 'es' && currentLang !== 'en') {
-    // Idioma corrupto en storage: volver a ES y reescribirlo (evita píldora sin activo).
-    currentLang = 'es';
-    safeSetItem('yoga-lang', 'es');
+function readPreferredLangEarly() {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        var qLang = (params.get('lang') || '').toLowerCase().trim();
+        if (qLang === 'es' || qLang === 'en') {
+            safeSetItem('yoga-lang', qLang);
+            return qLang;
+        }
+    } catch (e) {}
+    var stored = safeGetItem('yoga-lang', 'es');
+    return (stored === 'en' || stored === 'es') ? stored : 'es';
 }
+
+let currentLang = readPreferredLangEarly();
+window.currentLang = currentLang;
+try {
+    if (document.documentElement) document.documentElement.lang = currentLang;
+} catch (e) {}
+safeSetItem('yoga-lang', currentLang);
 
 function setLanguage(lang) {
     if (lang !== 'es' && lang !== 'en') return;
@@ -3103,7 +3242,33 @@ function initCookieConsentBanner() {
     }
 }
 
-    // Set initial states
-    setLanguage(currentLang);
-    initCookieConsentBanner();
+    // Set initial states (sincroniza preferencia persistente en Web/iOS y tras bfcache/resume)
+    const initialPersisted = readPreferredLangEarly();
+    const isNativeBoot = !!(document.documentElement && document.documentElement.classList.contains('is-native-app'));
+    if (isNativeBoot && initialPersisted === 'es' && document.getElementById('native-app-view')) {
+        // Evita recorrer nodos ocultos de marketing en el hilo principal durante el arranque nativo.
+        currentLang = 'es';
+        try { document.documentElement.lang = 'es'; } catch (_) {}
+    } else {
+        setLanguage(initialPersisted);
+    }
+    if (!isNativeBoot) {
+        initCookieConsentBanner();
+    } else if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(initCookieConsentBanner, { timeout: 1500 });
+    } else {
+        setTimeout(initCookieConsentBanner, 300);
+    }
+
+    const syncPersistedLanguage = () => {
+        const storedLang = safeGetItem('yoga-lang', currentLang);
+        if ((storedLang === 'es' || storedLang === 'en') && storedLang !== currentLang) {
+            setLanguage(storedLang);
+        }
+    };
+    window.addEventListener('pageshow', syncPersistedLanguage);
+    window.addEventListener('genyoga:app-active', syncPersistedLanguage);
+    window.addEventListener('storage', (ev) => {
+        if (!ev || ev.key === 'yoga-lang') syncPersistedLanguage();
+    });
 });

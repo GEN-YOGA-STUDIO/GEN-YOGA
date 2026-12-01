@@ -37,7 +37,7 @@ import {
   normalizePromoPurchaseType,
 } from "../_shared/stripe-production.ts"
 
-const APP_RELEASE = '18.5'
+const APP_RELEASE = '18.6'
 const MADRID_TIME_ZONE = 'Europe/Madrid'
 const MEMBERSHIP_MONTHS_AHEAD = 11
 
@@ -242,7 +242,9 @@ serve(async (req) => {
     const price = priceByPurchaseType[purchaseType]
     let isSubscription = false
     const appUserId = isGuest ? 'guest' : user!.id
-    const source = body.from === 'profile' ? 'profile' : 'tarifas'
+    const source = body.from === 'profile'
+      ? 'profile'
+      : (body.from === 'native_app' ? 'native_app' : 'tarifas')
     const metadata: Stripe.MetadataParam = {
       app: 'gen_yoga',
       environment: 'production',
@@ -421,7 +423,7 @@ serve(async (req) => {
       mode: isSubscription ? 'subscription' : 'payment',
       client_reference_id: appUserId,
       success_url: `${returnBaseUrl}/success.html?session_id={CHECKOUT_SESSION_ID}${isGuest ? '&guest=true' : ''}&from=${source}`,
-      cancel_url: `${returnBaseUrl}/cancel.html?from=${source}`,
+      cancel_url: `${returnBaseUrl}/cancel.html?from=${source}&purchase_type=${encodeURIComponent(purchaseType)}`,
       metadata,
     }
 
@@ -443,7 +445,7 @@ serve(async (req) => {
     }
 
     // Retries of the same UI action reuse one Checkout Session. A later purchase
-    // gets a fresh attempt id, so legitimate purchases never collide by time.
+    // or a different class slot gets a distinct key so purchases never collide.
     const idempotencyKey = [
       'genyoga',
       'production',
@@ -451,6 +453,7 @@ serve(async (req) => {
       purchaseType,
       appUserId,
       membershipMonth || 'no_month',
+      claseIdMeta || 'no_clase',
       checkoutAttemptId,
     ].join(':')
     const session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey })
@@ -473,7 +476,7 @@ serve(async (req) => {
 
     if (!session.url) throw new Error('Stripe no devolvió una URL de Checkout válida.')
 
-    return jsonResponse({ url: session.url }, 200, headers)
+    return jsonResponse({ url: session.url, sessionId: session.id }, 200, headers)
   } catch (error) {
     return safeErrorResponse(error, headers)
   }

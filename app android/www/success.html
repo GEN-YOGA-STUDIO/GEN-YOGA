@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="application-version" content="18.5">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="application-version" content="18.6">
     <meta name="robots" content="noindex,nofollow">
     <meta name="description" content="Tu compra en GEN Yoga se ha completado correctamente. Consulta los detalles y los siguientes pasos para disfrutar de tu clase, bono o consulta.">
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.5">
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.5">
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.6">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.6">
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>¡Gracias por tu compra! | GEN Yoga</title>
@@ -58,12 +58,12 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.5">
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.6">
     <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2" defer></script>
-    <script src="i18n.js?v=18.5"></script>
+    <script src="i18n.js?v=18.6"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25"></script>
-    <script src="capacitor-bridge.js?v=18.5" defer></script>
+    <script src="capacitor-bridge.js?v=18.6" defer></script>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Playfair+Display:ital,wght@0,700;1,400&display=swap');
@@ -89,6 +89,63 @@
         <div id="loading-state" class="py-12 flex flex-col items-center">
             <i class="ph-bold ph-spinner text-5xl text-cocoa/40 animate-spin mb-4"></i>
             <h1 class="text-cocoa/60 font-bold text-sm uppercase tracking-wider" data-i18n="success_verifying">Verificando tu compra...</h1>
+        </div>
+
+        <!-- Payment Pending / 3DS State (Hidden by default) -->
+        <div id="payment-pending" class="hidden flex flex-col items-center w-full py-4" role="status">
+            <div class="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center text-amber-600 mb-4 shadow-inner">
+                <i class="ph-bold ph-clock-countdown text-3xl"></i>
+            </div>
+            <h1 class="brand-font text-2xl font-black text-cocoa mb-2" data-i18n="success_pending_title">Pago pendiente de confirmación</h1>
+            <p id="payment-pending-message" class="text-cocoa/75 text-sm mb-6 leading-relaxed" data-i18n="success_pending_message">
+                Tu banco está completando la autorización (3D Secure o verificación en curso). No repitas el pago: actualizaremos tus créditos en cuanto Stripe lo confirme.
+            </p>
+            <div class="flex flex-col gap-3 w-full">
+                <a id="btn-pending-3ds" href="#" target="_self" class="hidden w-full py-3.5 bg-amber-600 hover:bg-amber-700 text-white text-center text-xs font-bold uppercase tracking-widest rounded-xl transition shadow-md" data-i18n="success_pending_action_btn">
+                    Completar verificación 3D Secure
+                </a>
+                <button type="button" onclick="reintentarVerificacion()" class="w-full py-3.5 bg-cocoa hover:bg-black text-white text-center text-xs font-bold uppercase tracking-widest rounded-xl transition shadow-md" data-i18n="success_pending_refresh_btn">
+                    Comprobar estado ahora
+                </button>
+                <a id="btn-pending-back" href="profile.html" class="w-full py-3.5 bg-gray-50 hover:bg-gray-100 text-cocoa/70 hover:text-cocoa text-center text-xs font-bold uppercase tracking-wider rounded-xl border border-cocoa/10 transition shadow-sm" data-i18n="success_go_profile">
+                    Ir a mi Perfil
+                </a>
+            </div>
+        </div>
+
+        <!-- Payment Failed / Declined Card State (Hidden by default) -->
+        <div id="payment-failed" class="hidden flex flex-col items-center w-full py-4" role="alert">
+            <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-500 mb-4 shadow-inner">
+                <i class="ph-bold ph-credit-card text-3xl"></i>
+            </div>
+            <h1 class="brand-font text-2xl font-black text-cocoa mb-2" data-i18n="success_failed_title">No se pudo completar el pago</h1>
+            <p id="payment-failed-message" class="text-cocoa/75 text-sm mb-6 leading-relaxed" data-i18n="success_failed_default">
+                La tarjeta fue rechazada o la autorización falló. No se ha realizado ningún cargo.
+            </p>
+            <div class="flex flex-col gap-3 w-full">
+                <a id="btn-failed-retry" href="tarifas.html" class="w-full py-3.5 bg-cocoa hover:bg-black text-white text-center text-xs font-bold uppercase tracking-widest rounded-xl transition shadow-md" data-i18n="success_failed_retry_btn">
+                    Reintentar pago
+                </a>
+                <a id="btn-failed-back" href="profile.html" class="w-full py-3.5 bg-gray-50 hover:bg-gray-100 text-cocoa/60 hover:text-cocoa text-center text-xs font-bold uppercase tracking-wider rounded-xl border border-cocoa/10 transition shadow-sm" data-i18n="success_error_back">
+                    Volver a Tarifas
+                </a>
+            </div>
+        </div>
+
+        <!-- Payment Cancelled / Expired Session State (Hidden by default) -->
+        <div id="payment-cancelled" class="hidden flex flex-col items-center w-full py-4">
+            <div class="w-16 h-16 bg-sand/40 rounded-full flex items-center justify-center text-cocoa mb-4 shadow-inner">
+                <i class="ph-bold ph-x-circle text-3xl"></i>
+            </div>
+            <h1 class="brand-font text-2xl font-black text-cocoa mb-2" data-i18n="success_cancelled_title">Pago cancelado</h1>
+            <p id="payment-cancelled-message" class="text-cocoa/75 text-sm mb-6 leading-relaxed" data-i18n="success_cancelled_message">
+                Cancelaste el proceso antes de confirmar el cobro o la sesión expiró. No se ha realizado ningún cargo.
+            </p>
+            <div class="flex flex-col gap-3 w-full">
+                <a id="btn-cancelled-back" href="tarifas.html" class="w-full py-3.5 bg-cocoa hover:bg-black text-white text-center text-xs font-bold uppercase tracking-widest rounded-xl transition shadow-md" data-i18n="success_error_back">
+                    Volver a Tarifas
+                </a>
+            </div>
         </div>
 
         <!-- Verification Error (Hidden by default) -->
@@ -224,7 +281,7 @@
         
         <!-- Footer logo -->
         <div class="mt-8 flex flex-col items-center gap-1 text-xs text-cocoa">
-            <span id="app-version-label" class="opacity-90 text-xs">v18.5.15 | &copy; 2026 Gen Yoga</span>
+            <span id="app-version-label" class="opacity-90 text-xs">v18.6.0 | &copy; 2026 Gen Yoga</span>
             <a href="aviso-legal.html" class="hover:underline transition text-xs text-cocoa/70 inline-flex items-center py-2 min-h-[24px]" data-i18n="footer_legal">Aviso legal</a> <span class="opacity-40 text-cocoa/50">|</span> <a href="politica-privacidad.html" class="hover:underline transition text-xs text-cocoa/70 inline-flex items-center py-2 min-h-[24px]" data-i18n="footer_privacy">Política de privacidad</a>
         </div>
     </main>
@@ -236,7 +293,73 @@
         const client = window.supabase?.createClient ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
         
         let stripeSessionId = '';
+        let fromOriginParam = '';
         let redirectCountdownTimer = null;
+        let pendingPollTimer = null;
+        let pendingPollCount = 0;
+
+        function clearPaymentTimers() {
+            if (redirectCountdownTimer) {
+                clearInterval(redirectCountdownTimer);
+                redirectCountdownTimer = null;
+            }
+            if (pendingPollTimer) {
+                clearTimeout(pendingPollTimer);
+                pendingPollTimer = null;
+            }
+        }
+
+        function isNativeOrigin(data = null) {
+            return fromOriginParam === 'native_app'
+                || data?.fromSource === 'native_app'
+                || safeStoredValue('stripe_checkout_origin') === 'native_app';
+        }
+
+        function isInsideNativeWebView() {
+            try {
+                if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function') {
+                    return window.Capacitor.isNativePlatform();
+                }
+                return window.location.protocol === 'capacitor:'
+                    || window.location.protocol === 'ionic:'
+                    || document.documentElement?.classList?.contains('is-native-app');
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function buildNativeReturnUrl(paymentStatus, extra = {}) {
+            const params = new URLSearchParams();
+            params.set('payment_status', paymentStatus || 'paid');
+            params.set('from', 'native_app');
+            if (stripeSessionId) params.set('session_id', stripeSessionId);
+            if (extra.purchaseType) params.set('purchase_type', String(extra.purchaseType));
+            if (extra.claseId) params.set('clase', String(extra.claseId));
+            if (extra.failureMessage) params.set('error', String(extra.failureMessage).slice(0, 180));
+            if (isInsideNativeWebView()) {
+                return `index.html?${params.toString()}`;
+            }
+            const isAndroid = /Android/i.test(navigator.userAgent || '');
+            const scheme = isAndroid ? 'gen.yoga.app' : 'com.genyoga.app';
+            return `${scheme}://index.html?${params.toString()}`;
+        }
+
+        function hideAllStatusViews() {
+            [
+                'loading-state',
+                'verification-error',
+                'payment-pending',
+                'payment-failed',
+                'payment-cancelled',
+                'standard-success',
+                'guest-success',
+                'guest-consultation-success',
+                'guest-redeemed'
+            ].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+        }
 
         function safeStoredValue(key) {
             try {
@@ -331,11 +454,19 @@
                         throw new Error(errorMsg);
                     }
 
-                    if (!data || data.paymentStatus !== 'paid') {
-                        throw new Error('La sesión no está confirmada como pagada.');
+                    const paymentState = data?.paymentState || (data?.paymentStatus === 'paid' ? 'paid' : 'pending_3ds');
+                    if (paymentState === 'paid' || data?.paymentStatus === 'paid') {
+                        return { ...data, paymentState: 'paid' };
                     }
-
-                    return data;
+                    if (paymentState === 'failed' || paymentState === 'cancelled') {
+                        return { ...data, paymentState };
+                    }
+                    // Estado pending_3ds: esperar brevemente en el primer intento por si el webhook acaba de cerrar; luego devolver estado estructurado.
+                    if (intento < Math.min(2, maxIntentos)) {
+                        await new Promise(r => setTimeout(r, 1500));
+                        continue;
+                    }
+                    return { ...data, paymentState: 'pending_3ds' };
                 } catch (err) {
                     ultimoError = err;
                     console.warn(`Intento ${intento} de verificación de pago fallido:`, err);
@@ -357,6 +488,7 @@
                                 .maybeSingle();
                             if (existingPack) {
                                 return {
+                                    paymentState: 'paid',
                                     isGuest: false,
                                     purchaseIsGuest: false,
                                     purchaseType: existingPack.pack_type,
@@ -366,15 +498,24 @@
 
                             const { data: existingPurchase } = await client
                                 .from('stripe_purchases')
-                                .select('purchase_type, payment_status, is_guest')
+                                .select('purchase_type, payment_status, is_guest, payment_state, failure_reason')
                                 .eq('checkout_session_id', stripeSessionId)
                                 .maybeSingle();
                             if (existingPurchase && existingPurchase.payment_status === 'paid') {
                                 return {
+                                    paymentState: 'paid',
                                     isGuest: !!existingPurchase.is_guest,
                                     purchaseIsGuest: !!existingPurchase.is_guest,
                                     purchaseType: existingPurchase.purchase_type,
                                     paymentStatus: 'paid'
+                                };
+                            }
+                            if (existingPurchase && (existingPurchase.payment_state === 'failed' || existingPurchase.payment_state === 'cancelled')) {
+                                return {
+                                    paymentState: existingPurchase.payment_state,
+                                    purchaseType: existingPurchase.purchase_type,
+                                    failureMessage: existingPurchase.failure_reason || null,
+                                    paymentStatus: existingPurchase.payment_status || 'unpaid'
                                 };
                             }
                         }
@@ -389,7 +530,79 @@
         }
 
         async function procesarResultadoVerificacion(data) {
-            document.getElementById('loading-state').classList.add('hidden');
+            clearPaymentTimers();
+            hideAllStatusViews();
+            const nativeMode = isNativeOrigin(data);
+            const state = data?.paymentState || (data?.paymentStatus === 'paid' ? 'paid' : 'pending_3ds');
+
+            if (state === 'pending_3ds') {
+                const pendingEl = document.getElementById('payment-pending');
+                const btn3ds = document.getElementById('btn-pending-3ds');
+                const btnPendingBack = document.getElementById('btn-pending-back');
+                if (btn3ds) {
+                    if (data.nextActionUrl) {
+                        btn3ds.href = data.nextActionUrl;
+                        btn3ds.classList.remove('hidden');
+                    } else {
+                        btn3ds.classList.add('hidden');
+                    }
+                }
+                if (btnPendingBack) {
+                    if (nativeMode) {
+                        btnPendingBack.href = buildNativeReturnUrl('pending_3ds', { purchaseType: data.purchaseType });
+                        btnPendingBack.textContent = tr('success_go_app', 'Volver a la App GEN Yoga');
+                    } else {
+                        btnPendingBack.href = 'profile.html';
+                        btnPendingBack.textContent = tr('success_go_profile', 'Ir a mi Perfil');
+                    }
+                }
+                if (pendingEl) pendingEl.classList.remove('hidden');
+                if (pendingPollCount < 6) {
+                    pendingPollCount++;
+                    pendingPollTimer = setTimeout(() => { void reintentarVerificacion(true); }, 4000);
+                }
+                return;
+            }
+
+            if (state === 'failed') {
+                const failedEl = document.getElementById('payment-failed');
+                const failedMsg = document.getElementById('payment-failed-message');
+                const btnRetry = document.getElementById('btn-failed-retry');
+                const btnFailedBack = document.getElementById('btn-failed-back');
+                if (failedMsg) {
+                    failedMsg.textContent = data.failureMessage || tr('success_failed_default', 'La tarjeta fue rechazada o la autorización falló. No se ha realizado ningún cargo.');
+                }
+                if (btnRetry) {
+                    btnRetry.href = data.retryUrl || (nativeMode ? buildNativeReturnUrl('failed', { purchaseType: data.purchaseType, failureMessage: data.failureMessage }) : 'tarifas.html');
+                }
+                if (btnFailedBack) {
+                    if (nativeMode) {
+                        btnFailedBack.href = buildNativeReturnUrl('failed', { purchaseType: data.purchaseType, failureMessage: data.failureMessage });
+                        btnFailedBack.textContent = tr('success_go_app', 'Volver a la App GEN Yoga');
+                    } else {
+                        btnFailedBack.href = 'tarifas.html';
+                        btnFailedBack.textContent = tr('success_error_back', 'Volver a Tarifas');
+                    }
+                }
+                if (failedEl) failedEl.classList.remove('hidden');
+                return;
+            }
+
+            if (state === 'cancelled') {
+                const cancelledEl = document.getElementById('payment-cancelled');
+                const btnCancelledBack = document.getElementById('btn-cancelled-back');
+                if (btnCancelledBack) {
+                    if (nativeMode) {
+                        btnCancelledBack.href = buildNativeReturnUrl('cancelled', { purchaseType: data.purchaseType });
+                        btnCancelledBack.textContent = tr('success_go_app', 'Volver a la App GEN Yoga');
+                    } else {
+                        btnCancelledBack.href = 'tarifas.html';
+                        btnCancelledBack.textContent = tr('success_error_back', 'Volver a Tarifas');
+                    }
+                }
+                if (cancelledEl) cancelledEl.classList.remove('hidden');
+                return;
+            }
 
             if (data.isGuest && data.purchaseType === 'clase_suelta') {
                 if (data.alreadyRedeemed) {
@@ -478,13 +691,15 @@
                     safeStoreValue('pending_booking_clase_id', String(effectiveClaseId));
                 }
                 document.getElementById('standard-success').classList.remove('hidden');
-                startCountdown(5, effectiveClaseId);
+                startCountdown(nativeMode ? 2 : 5, effectiveClaseId, data);
             }
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
+            try { window.gyHaptic && window.gyHaptic('success'); } catch (_) {}
             const searchParams = new URLSearchParams(window.location.search);
             stripeSessionId = searchParams.get('session_id');
+            fromOriginParam = searchParams.get('from') || safeStoredValue('stripe_checkout_origin') || '';
             
             if (!stripeSessionId || (!stripeSessionId.startsWith('cs_live_') && !stripeSessionId.startsWith('cs_cert_') && !stripeSessionId.startsWith('cs_test_'))) {
                 mostrarErrorVerificacion(
@@ -509,32 +724,26 @@
         });
 
         function mostrarErrorVerificacion(message, retryable) {
-            if (redirectCountdownTimer) {
-                clearInterval(redirectCountdownTimer);
-                redirectCountdownTimer = null;
-            }
-
-            document.getElementById('loading-state').classList.add('hidden');
-            document.getElementById('standard-success').classList.add('hidden');
-            document.getElementById('guest-success').classList.add('hidden');
-            document.getElementById('guest-consultation-success').classList.add('hidden');
-            document.getElementById('guest-redeemed').classList.add('hidden');
+            clearPaymentTimers();
+            hideAllStatusViews();
             document.getElementById('verification-error-message').textContent = message;
             document.getElementById('verification-retry').classList.toggle('hidden', !retryable);
             document.getElementById('verification-error').classList.remove('hidden');
         }
 
-        async function reintentarVerificacion() {
+        async function reintentarVerificacion(silent = false) {
             if (!stripeSessionId || (!stripeSessionId.startsWith('cs_live_') && !stripeSessionId.startsWith('cs_cert_') && !stripeSessionId.startsWith('cs_test_'))) {
                 mostrarErrorVerificacion('Sesión de pago no válida.', false);
                 return;
             }
             if (window.__gyVerifyBusy) return;
             window.__gyVerifyBusy = true;
-            document.getElementById('verification-error').classList.add('hidden');
-            document.getElementById('loading-state').classList.remove('hidden');
+            if (!silent) {
+                hideAllStatusViews();
+                document.getElementById('loading-state').classList.remove('hidden');
+            }
             try {
-                const data = await verificarPagoConReintentos(3);
+                const data = await verificarPagoConReintentos(silent ? 1 : 3);
                 await procesarResultadoVerificacion(data);
             } catch (e) {
                 console.error("Verification error retry:", e);
@@ -547,26 +756,34 @@
             }
         }
 
-        function startCountdown(seconds, targetClaseId = null) {
+        function startCountdown(seconds, targetClaseId = null, verifiedData = null) {
             const countdownEl = document.getElementById('countdown');
             if (redirectCountdownTimer) clearInterval(redirectCountdownTimer);
-            let targetUrl = stripeSessionId
-                ? `profile.html?payment_success=true&session_id=${encodeURIComponent(stripeSessionId)}`
-                : 'profile.html?payment_success=true';
-
             const effectiveClaseId = safePositiveInteger(targetClaseId) || safePositiveInteger(safeStoredValue('pending_booking_clase_id'));
-            if (effectiveClaseId) {
+
+            const nativeMode = isNativeOrigin(verifiedData);
+            let targetUrl = nativeMode
+                ? buildNativeReturnUrl('paid', { purchaseType: verifiedData?.purchaseType || '', claseId: effectiveClaseId })
+                : (stripeSessionId
+                    ? `profile.html?payment_success=true&session_id=${encodeURIComponent(stripeSessionId)}`
+                    : 'profile.html?payment_success=true');
+
+            if (!nativeMode && effectiveClaseId) {
                 targetUrl += `&clase=${encodeURIComponent(effectiveClaseId)}&auto_book=true`;
             }
 
             const btnProfile = document.getElementById('btn-standard-profile');
             if (btnProfile) {
                 btnProfile.href = targetUrl;
+                if (nativeMode) {
+                    btnProfile.textContent = tr('success_go_app', 'Volver a la App GEN Yoga');
+                }
             }
 
+            if (countdownEl) countdownEl.textContent = String(seconds);
             redirectCountdownTimer = setInterval(() => {
                 seconds--;
-                if (countdownEl) countdownEl.textContent = seconds;
+                if (countdownEl) countdownEl.textContent = Math.max(0, seconds);
                 if (seconds <= 0) {
                     clearInterval(redirectCountdownTimer);
                     redirectCountdownTimer = null;
@@ -668,7 +885,7 @@
                 }
 
                 // Fetch classes of tipo_clase 'yoga' starting after the 12-hour limit
-                const classColumns = 'id, nombre, fecha_inicio, capacidad_max, activa, profesionales(nombre, apellidos)';
+                const classColumns = 'id, nombre, fecha_inicio, capacidad_max, activa, profesor2_id, profesionales(nombre, apellidos)';
                 const classesRequest = client
                     .from('clases')
                     .select(classColumns)
@@ -708,6 +925,19 @@
                     (a, b) => new Date(a.fecha_inicio) - new Date(b.fecha_inicio)
                 );
 
+                // Co-docencia: resolver nombres del segundo profesional
+                try {
+                    const p2ids = [...new Set(clases.map(c => Number(c.profesor2_id)).filter(n => Number.isSafeInteger(n) && n > 0))];
+                    if (p2ids.length) {
+                        const { data: p2profs } = await client.from('profesionales').select('id, nombre, apellidos').in('id', p2ids);
+                        const p2map = new Map((p2profs || []).map(p => [Number(p.id), p]));
+                        clases.forEach(c => {
+                            const p2 = p2map.get(Number(c.profesor2_id));
+                            if (p2) c.profesor2_nombre = `${p2.nombre || ''} ${p2.apellidos || ''}`.trim();
+                        });
+                    }
+                } catch (e) { /* co-docencia opcional */ }
+
                 if (!clases || clases.length === 0) {
                     replaceOptions([{ label: tr('success_classes_none', 'No hay clases disponibles en este momento') }]);
                     return;
@@ -728,7 +958,10 @@
 
                     if (!bookingsKnown || libres > 0) {
                         const dateStr = formatDateTimeLocalized(c.fecha_inicio);
-                        const profName = `${c.profesionales?.nombre || ''} ${c.profesionales?.apellidos || ''}`.trim() || tr('success_instructor', 'Instructor');
+                        const profName = [
+                            `${c.profesionales?.nombre || ''} ${c.profesionales?.apellidos || ''}`.trim(),
+                            (c.profesor2_nombre || '').trim()
+                        ].filter(Boolean).join(' y ') || tr('success_instructor', 'Instructor');
                         const spotsSuffix = bookingsKnown
                             ? ` · ${libres} ${tr('success_classes_spots', 'libres')}`
                             : '';
@@ -881,6 +1114,6 @@
             }, '{day}, {num} {month} a las {time}');
         }
     </script>
-    <script src="version-badge.js?v=18.5" defer></script>
+    <script src="version-badge.js?v=18.6" defer></script>
 </body>
 </html>
