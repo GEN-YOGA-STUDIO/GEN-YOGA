@@ -4691,7 +4691,7 @@
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_legal">Aviso Legal</a> • <a
                                 href="politica-privacidad.html"
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_privacy">Política de Privacidad</a></span>
-                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.5.14 | &copy; 2026 Gen Yoga</span>
+                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.5.15 | &copy; 2026 Gen Yoga</span>
                     </div>
                 </div>
             </footer>
@@ -21894,7 +21894,16 @@
                 ? (document.querySelector('input[name="editar-clase-companion-subtipo"]:checked')?.value || 'colegas')
                 : null;
 
+            if (!fecha || !horaInicio) {
+                Swal.fire('Error', 'Debes seleccionar una fecha y hora de inicio válidas', 'error');
+                return;
+            }
+
             const fechaInicio = new Date(`${fecha}T${horaInicio}`);
+            if (Number.isNaN(fechaInicio.getTime())) {
+                Swal.fire('Error', 'La fecha u hora seleccionada no es válida', 'error');
+                return;
+            }
             const fechaFin = new Date(fechaInicio.getTime() + duracion * 60000);
 
             const claseTipoReal = currentEditingClass?.tipo_clase || (isConsulta ? 'nutricion' : 'yoga');
@@ -22308,7 +22317,16 @@
                 return;
             }
 
+            if (!fecha || !horaInicio) {
+                Swal.fire('Error', 'Debes seleccionar una fecha y hora de inicio válidas', 'error');
+                return;
+            }
+
             const fechaInicio = new Date(`${fecha}T${horaInicio}`);
+            if (Number.isNaN(fechaInicio.getTime())) {
+                Swal.fire('Error', 'La fecha u hora seleccionada no es válida', 'error');
+                return;
+            }
 
             const inserts = [];
 
@@ -22409,14 +22427,9 @@
                 }
             }
 
-            // Validar que las clases regulares solo se programen de Lunes a Viernes
-            for (const item of inserts) {
-                const d = new Date(item.fecha_inicio);
-                const day = d.getDay(); // 0 is Sunday, 6 is Saturday
-                if (day === 0 || day === 6) {
-                    Swal.fire('Día no permitido', 'Las clases regulares solo se pueden programar de Lunes a Viernes. Por favor, selecciona un día laborable.', 'error');
-                    return;
-                }
+            if (inserts.length === 0) {
+                Swal.fire('Sin sesiones para crear', 'No se ha generado ninguna sesión con la fecha y los días seleccionados.', 'warning');
+                return;
             }
 
             Swal.fire({
@@ -31167,7 +31180,16 @@
             if (!repeatEnabled) repeatCount = 1;
             repeatCount = Math.max(1, Math.min(52, Number.isFinite(repeatCount) ? repeatCount : 1));
 
+            if (!fecha || !horaInicio) {
+                Swal.fire('Error', 'Debes seleccionar una fecha y hora de inicio válidas', 'error');
+                return;
+            }
+
             const fechaInicio = new Date(`${fecha}T${horaInicio}`);
+            if (Number.isNaN(fechaInicio.getTime())) {
+                Swal.fire('Error', 'La fecha u hora seleccionada no es válida', 'error');
+                return;
+            }
 
             Swal.fire({
                 title: multipleEnabled ? 'Creando consulta doble...' : (repeatCount > 1 ? 'Creando consultas...' : 'Creando consulta...'),
@@ -33172,7 +33194,16 @@
             if (!repeatEnabled) repeatCount = 1;
             repeatCount = Math.max(1, Math.min(52, Number.isFinite(repeatCount) ? repeatCount : 1));
 
+            if (!fecha || !horaInicio) {
+                Swal.fire('Error', 'Debes seleccionar una fecha y hora de inicio válidas', 'error');
+                return;
+            }
+
             const fechaInicio = new Date(`${fecha}T${horaInicio}`);
+            if (Number.isNaN(fechaInicio.getTime())) {
+                Swal.fire('Error', 'La fecha u hora seleccionada no es válida', 'error');
+                return;
+            }
 
             const categoriaEvento = document.querySelector('input[name="evento-tipo-categoria"]:checked')?.value || 'clase_especial';
             const esClaseEspecial = categoriaEvento === 'clase_especial';

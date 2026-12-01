@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.5.15 — 1 dic 2026 · Incidencia
+
+- **Descripción:** Permitir crear clases regulares de yoga tambien los sabados y domingos sin restriccion de lunes a viernes (ámbito: clases)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.5.15`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.5.15.md`
+
 ## v18.5.14 — 1 dic 2026 · Incidencia
 
 - **Descripción:** Evitar solapamiento del boton Inicio con el titulo en movil y abrir Tarifas en la pestana Clases por defecto (ámbito: ui)

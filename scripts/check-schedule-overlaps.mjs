@@ -19,8 +19,11 @@ assert.match(profileHtml, /same_batch_studio/);
 assert.match(profileHtml, /teacher_conflict/);
 assert.match(profileHtml, /studio_conflict/);
 
-// 2. Verify all creation handlers call validateClassScheduleOverlap
+// 2. Verify all creation handlers call validateClassScheduleOverlap and allow weekend regular classes
 assert.match(profileHtml, /form-crear-clase[\s\S]*?validateClassScheduleOverlap\(inserts\)/);
+assert.doesNotMatch(profileHtml, /Las clases regulares solo se pueden programar de Lunes a Viernes/);
+assert.match(profileHtml, /name="clase-repeat-day"\s+value="6"/);
+assert.match(profileHtml, /name="clase-repeat-day"\s+value="0"/);
 assert.match(profileHtml, /guardarConsultaAdmin[\s\S]*?validateClassScheduleOverlap\(inserts\)/);
 assert.match(profileHtml, /guardarTallerAdmin[\s\S]*?validateClassScheduleOverlap\(inserts\)/);
 
