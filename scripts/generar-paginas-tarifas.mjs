@@ -113,7 +113,10 @@ for (const cfg of pagesConfig) {
   }
 
   // DOMContentLoaded inicializar con la categoría de la página si no hay parámetro explícito
-  content = content.replace(/updateLocalCategoryView\(['"]ofertas['"]\);/, `updateLocalCategoryView('${cfg.category}');`);
+  content = content.replace(
+    /(else\s*\{\s*\n\s*)updateLocalCategoryView\(['"](?:ofertas|yoga)['"]\);/,
+    `$1updateLocalCategoryView('${cfg.category}');`
+  );
 
   const destPath = path.join(root, cfg.file);
   await fs.writeFile(destPath, content, 'utf8');

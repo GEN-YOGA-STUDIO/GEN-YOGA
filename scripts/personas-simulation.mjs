@@ -314,8 +314,10 @@ class Journey {
       await this.navTo('index.html', 'Inicio');
       await this.navTo('tarifas.html', 'Tarifas');
       await this.page.waitForTimeout(1800);
-      const offers = await this.page.locator('#section-ofertas:visible').count().catch(() => 0);
-      assert(offers > 0, 'La sección de ofertas no está visible en Tarifas.');
+      const yogaVisible = await this.page.locator('#section-yoga:visible').count().catch(() => 0);
+      assert(yogaVisible > 0, 'La sección de clases no está visible por defecto en Tarifas.');
+      const offersTab = this.page.locator('#tab-ofertas:visible').first();
+      assert(await offersTab.count(), 'No hay pestaña de ofertas en Tarifas.');
       const yogaTab = this.page.locator('#tab-yoga:visible').first();
       assert(await yogaTab.count(), 'No hay pestaña de tarifas de yoga.');
       await this.tap(yogaTab);
