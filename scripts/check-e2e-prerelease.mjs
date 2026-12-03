@@ -312,10 +312,10 @@ await section('index', async () => {
     fail(`index: no hay navegación móvil a clases [${census}]`);
   } else {
     await Promise.all([
-      page.waitForURL('**/clases.html', { timeout: 8000 }),
+      page.waitForURL(/clases\.html#calendario-publico$/, { timeout: 8000 }),
       navClases.first().click({ timeout: 8000 }),
     ]);
-    pass('index: la navegación móvil lleva a clases.html');
+    pass('index: la navegación móvil lleva al calendario público (clases.html#calendario-publico)');
   }
   assertClean('index', st);
   } finally {
@@ -379,10 +379,14 @@ await section('tarifas', async () => {
   const st = await gotoTracked(page, 'tarifas.html');
 
   // Pestañas de categorías no deben crashear (solo las visibles en este viewport).
+  // Desde v18.4 cada pestaña de tarifas es una página independiente: el clic
+  // navega (tarifas → ofertas/clases_yoga/consultas/eventos), así que se espera
+  // a que la navegación se asiente antes del siguiente paso.
   const tabBtns = page.locator('[onclick*="switchCategory"]:visible');
   const tabCount = await tabBtns.count();
   for (let i = 0; i < Math.min(tabCount, 6); i++) {
     await tabBtns.nth(i).click({ timeout: 8000 }).catch(() => {});
+    await page.waitForLoadState('domcontentloaded').catch(() => {});
     await page.waitForTimeout(300);
   }
   if (tabCount > 0) pass(`tarifas: ${Math.min(tabCount, 6)} pestañas conmutan sin errores`);
@@ -390,8 +394,11 @@ await section('tarifas', async () => {
 
   // Compra real como invitada, detenida antes del cobro: choice → selector con
   // clases de verdad (lectura). La intercepción garantiza 0 sesiones y 0 cargos.
-  // El botón vive en section-yoga: se activa su pestaña visible primero.
+  // El botón vive en section-yoga: se activa su pestaña visible primero (el
+  // clic puede llevar a clases_yoga.html; el flujo invitado es idéntico allí).
   await page.locator('[onclick*="switchCategory(\'yoga\')"]:visible').first().click({ timeout: 8000 }).catch(() => {});
+  await page.waitForLoadState('domcontentloaded').catch(() => {});
+  await page.waitForTimeout(800);
   const buyBtn = page.locator('#buy-single-class-button');
   await buyBtn.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
   if (!(await buyBtn.isVisible().catch(() => false))) {

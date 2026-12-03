@@ -73,7 +73,8 @@
 
     const copy = {
         es: {
-            back: 'Clases',
+            back: 'Inicio',
+            sessions: 'Ver sesiones',
             live: 'Horario conectado en directo',
             schedule: 'Horario',
             weekly: ' semanal',
@@ -150,7 +151,8 @@
             calendar_book_consultation: 'Reservar consulta'
         },
         en: {
-            back: 'Classes',
+            back: 'Home',
+            sessions: 'View sessions',
             live: 'Live connected schedule',
             schedule: 'Schedule',
             weekly: ' weekly',
@@ -2105,7 +2107,10 @@
         setBackgroundInert(true);
         startPolling();
         await resolveTargetIfNeeded();
-        updateUrl(wasOpen ? 'replace' : 'push');
+        // historyMode 'none': la URL ya refleja el calendario (apertura por enlace
+        // directo o popstate), así que no se apila una entrada duplicada en el
+        // historial; con replace el botón «Clases»/«Ver sesiones» cierra en sitio.
+        updateUrl(wasOpen || options.historyMode === 'none' ? 'replace' : 'push');
         root.dispatchEvent(new CustomEvent('genyoga:calendar:open', { detail: { week: state.weekStart, mode: state.mode } }));
         await loadWeek();
         if (!state.classId) {
@@ -2235,7 +2240,10 @@
     }
 
     function bindEvents() {
-        el.close.addEventListener('click', close);
+        // Reorden de navegación: el botón de atrás del calendario lleva a la
+        // landing page (index.html); el acceso a la vista clásica de clases
+        // queda en la pestaña «Ver sesiones» del propio topbar del calendario.
+        el.close.addEventListener('click', () => { root.location.href = 'index.html'; });
         el.prevWeek.addEventListener('click', () => {
             if (state.weekStart <= SEASON_START_WEEK) return;
             navigateWeek(-7);

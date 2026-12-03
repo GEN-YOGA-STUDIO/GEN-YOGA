@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.6.2 — 3 dic 2026 · Desarrollo
+
+- **Descripción:** Nuevo orden de navegacion: el boton Clases de la landing abre directamente el calendario publico (clases.html#calendario-publico), el boton de atras del calendario vuelve a la landing y la pestana Ver sesiones lleva a la vista clasica de clases (ámbito: clases)
+- **Validación:** npm test
+- **Tag:** `v18.6.2`
+- **Contabilidad B:** línea «Pendiente 25» añadida
+- **Informe:** `docs/informes/v18.6.2.md`
+
 ## v18.6.1 — 1 dic 2026 · Incidencia
 
 - **Descripción:** Blindaje de seguridad: revocacion de RPCs privilegiadas, PII fuera del anon en profesionales, fix keystore Android en CI, CORS estricto en list-stripe-products y banner cert (ámbito: seguridad)
