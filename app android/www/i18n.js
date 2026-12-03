@@ -3133,7 +3133,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 langDiv.style.top = 'calc(var(--gy-notch-shield-height, 42px) + 14px)';
                 langDiv.style.right = '16px';
             } else {
-                langDiv.style.top = (certBannerHeight + 16) + 'px';
+                // Sin marquesina el pill se pega arriba: el banner de cert es
+                // informativo y no debe empujar el selector sobre el header de
+                // la página (en clases.html llegaba a tapar la pestaña
+                // CONSULTAS en móvil, dejándola incliclicable).
+                langDiv.style.top = '16px';
                 langDiv.style.right = '24px';
             }
             langDiv.style.bottom = 'auto';

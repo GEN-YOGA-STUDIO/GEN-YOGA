@@ -909,7 +909,9 @@ await section('contenido', async () => {
       || (await page.locator('#calendar-desktop:visible, #calendar-mobile:visible, #calendar-empty:visible').count().catch(() => 0)) > 0
       || (await page.evaluate(() => document.body.classList.contains('gy-calendar-open')).catch(() => false));
     const calClose = async () => {
-      await page.locator('#public-calendar-close:visible').first().click({ timeout: 6000 }).catch(async () => page.keyboard.press('Escape'));
+      // v18.6.2: la X del calendario navega a la landing (index.html), así que
+      // el cierre programático usa Escape, que sigue cerrando en sitio.
+      await page.keyboard.press('Escape');
       await page.waitForTimeout(1000);
     };
     const calDays = () => page.locator('#calendar-desktop [data-calendar-day], #calendar-mobile [data-calendar-day]').count().catch(() => 0);
@@ -1379,13 +1381,19 @@ await section('landing', async () => {
     if (!(await page.locator('#modal-historia').isVisible().catch(() => true))) pass('landing', 'Escape cierra historia');
     else fail('landing', 'historia', 'Escape no la cierra');
 
-    // Nav móvil: los 4 destinos por cableado.
-    for (const dest of ['profile.html', 'clases.html', 'tarifas.html', 'maestros.html']) {
+    // Nav móvil: los 4 destinos por cableado. Desde v18.6.2, CLASES lleva al
+    // calendario público (clases.html#calendario-publico).
+    for (const [dest, expected] of [
+      ['profile.html', '/profile.html'],
+      ['clases.html', '/clases.html#calendario-publico'],
+      ['tarifas.html', '/tarifas.html'],
+      ['maestros.html', '/maestros.html'],
+    ]) {
       await dismissWelcome(page);
       const b = page.locator(`.btn-nav-mobile:visible[onclick*="${dest}"]`).first();
       if ((await b.count().catch(() => 0)) === 0) { fail('landing', `nav ${dest}`, 'botón no visible ni cableado'); continue; }
-      await Promise.all([page.waitForURL(`**/${dest}`, { timeout: 9000 }).catch(() => {}), b.click({ timeout: 8000 }).catch(() => {})]);
-      if (page.url().endsWith('/' + dest)) pass('landing', `nav móvil → ${dest}`);
+      await Promise.all([page.waitForURL(`**${expected}`, { timeout: 9000 }).catch(() => {}), b.click({ timeout: 8000 }).catch(() => {})]);
+      if (page.url().endsWith(expected)) pass('landing', `nav móvil → ${dest}`);
       else fail('landing', `nav móvil → ${dest}`, `acabó en ${page.url().split('/').pop() || 'ningún lado'}`);
       await page.goBack({ timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);
@@ -1427,13 +1435,18 @@ await section('landing', async () => {
     activePage = page;
     const st = await gotoTracked(page, '/index.html');
     await dismissWelcome(page);
-    for (const [nav, dest] of [['#desktop-left-nav', 'clases.html'], ['#desktop-left-nav', 'tarifas.html'], ['#desktop-right-nav', 'profile.html'], ['#desktop-right-nav', 'maestros.html']]) {
+    for (const [nav, dest, expected] of [
+      ['#desktop-left-nav', 'clases.html', '/clases.html#calendario-publico'],
+      ['#desktop-left-nav', 'tarifas.html', '/tarifas.html'],
+      ['#desktop-right-nav', 'profile.html', '/profile.html'],
+      ['#desktop-right-nav', 'maestros.html', '/maestros.html'],
+    ]) {
       const b = page.locator(`${nav} button:visible[onclick*="${dest}"]`).first();
       if ((await b.count().catch(() => 0)) === 0) { fail('landing', `nav escritorio ${dest}`, 'botón no visible ni cableado'); continue; }
       await b.hover({ timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(300);
-      await Promise.all([page.waitForURL(`**/${dest}`, { timeout: 9000 }).catch(() => {}), b.click({ timeout: 8000 }).catch(() => {})]);
-      if (page.url().endsWith('/' + dest)) pass('landing', `nav escritorio → ${dest}`);
+      await Promise.all([page.waitForURL(`**${expected}`, { timeout: 9000 }).catch(() => {}), b.click({ timeout: 8000 }).catch(() => {})]);
+      if (page.url().endsWith(expected)) pass('landing', `nav escritorio → ${dest}`);
       else fail('landing', `nav escritorio → ${dest}`, 'no navegó');
       await page.goBack({ timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);

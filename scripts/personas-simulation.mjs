@@ -277,25 +277,33 @@ class Journey {
     });
 
     await this.step('horario', 'Consultar el horario semanal real', async () => {
-      for (const [btn] of [['#btn-cat-consultas'], ['#btn-cat-talleres'], ['#btn-cat-yoga']]) {
-        const b = this.page.locator(`${btn}:visible`).first();
-        if (await b.count()) {
-          await this.tap(b).catch(() => {});
-          await this.page.waitForTimeout(500);
+      // Desde v18.6.2, CLASES en la landing lleva a clases.html#calendario-publico:
+      // el calendario puede venir ya abierto (el botón "Ver horario" queda debajo).
+      let opened = (await this.page.locator('#public-calendar-panel:visible').count().catch(() => 0)) > 0;
+      if (!opened) {
+        for (const [btn] of [['#btn-cat-consultas'], ['#btn-cat-talleres'], ['#btn-cat-yoga']]) {
+          const b = this.page.locator(`${btn}:visible`).first();
+          if (await b.count()) {
+            await this.tap(b).catch(() => {});
+            await this.page.waitForTimeout(500);
+          }
+        }
+        const launch = this.page.locator('#public-calendar-launch:visible').first();
+        assert(await launch.count(), 'No hay botón "Ver horario" en Yoga.');
+        await this.tap(launch);
+        for (let i = 0; i < 10; i++) {
+          await this.page.waitForTimeout(1000);
+          opened = (await this.page.locator('#public-calendar-panel:visible').count().catch(() => 0)) > 0;
+          if (opened) break;
         }
       }
-      const launch = this.page.locator('#public-calendar-launch:visible').first();
-      assert(await launch.count(), 'No hay botón "Ver horario" en Yoga.');
-      await this.tap(launch);
-      let opened = false;
+      assert(opened, 'El calendario público no se abre.');
       let days = 0;
       for (let i = 0; i < 10; i++) {
-        await this.page.waitForTimeout(1000);
-        opened = (await this.page.locator('#public-calendar-panel:visible').count().catch(() => 0)) > 0;
         days = await this.page.locator('#calendar-desktop [data-calendar-day], #calendar-mobile [data-calendar-day]').count().catch(() => 0);
-        if (opened && days > 0) break;
+        if (days > 0) break;
+        await this.page.waitForTimeout(1000);
       }
-      assert(opened, 'El calendario público no se abre.');
       if (days === 0) {
         const next = this.page.locator('#public-calendar-panel button:visible', { hasText: /SEMANA SIGUIENTE/i }).first();
         assert(await next.count(), 'El calendario se abre pero no pinta días ni ofrece la semana siguiente.');
@@ -304,14 +312,18 @@ class Journey {
         days = await this.page.locator('#calendar-desktop [data-calendar-day], #calendar-mobile [data-calendar-day]').count().catch(() => 0);
         assert(days > 0, 'La semana siguiente tampoco pinta días.');
       }
+      // La X ahora lleva a la landing (reorden v18.6.2): el panel desaparece al navegar.
       await this.page.locator('#public-calendar-close:visible').first().click({ timeout: 5000 }).catch(() => {});
-      await this.page.waitForTimeout(700);
+      await this.page.waitForTimeout(1500);
       assert((await this.page.locator('#public-calendar-panel:visible').count().catch(() => 0)) === 0, 'La X no cierra el calendario.');
       return `${days} días visibles y cierre correcto`;
     });
 
     await this.step('tarifas', 'Comparar precios y bonos', async () => {
-      await this.navTo('index.html', 'Inicio');
+      // Tras el calendario, la X ya devuelve a la landing (v18.6.2); solo se
+      // pulsa "Inicio" si seguimos en otra página (p. ej. clases.html).
+      const path = new URL(this.page.url()).pathname;
+      if (!/\/(index\.html)?$/.test(path)) await this.navTo('index.html', 'Inicio');
       await this.navTo('tarifas.html', 'Tarifas');
       await this.page.waitForTimeout(1800);
       const yogaVisible = await this.page.locator('#section-yoga:visible').count().catch(() => 0);
