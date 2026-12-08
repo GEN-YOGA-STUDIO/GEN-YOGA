@@ -91,6 +91,43 @@ else fail('sigue mostrándose "última plaza" en la app');
 if (indexHtml.includes('● DISPONIBLE') && indexHtml.includes('● AVAILABLE')) pass('etiqueta DISPONIBLE/AVAILABLE en la app');
 else fail('falta la etiqueta DISPONIBLE/AVAILABLE en la app');
 
+console.log('\n--- 3c. Farmacia Q19: pantalla propia con contenido editable ---');
+if (!indexHtml.includes("window.open('https://www.google.com/maps/place/GEN+Yoga") || indexHtml.includes("case 'farmacia':")) pass('el grid FARMACIA Q19 abre pantalla propia');
+else fail('el grid FARMACIA Q19 sigue saliendo a Google Maps');
+if (indexHtml.includes('function renderFarmaciaScreen()')) pass('pantalla Farmacia Q19');
+else fail('falta renderFarmaciaScreen en index.html');
+if (indexHtml.includes("from('farmacia_q19_posts')")) pass('la pantalla lee las publicaciones de Supabase');
+else fail('la pantalla no lee farmacia_q19_posts');
+if (/cargarFarmaciaPosts/.test(indexHtml) && /cargarFarmaciaPosts\(\)/.test(indexHtml)) pass('recarga al entrar en la pantalla');
+else fail('falta recargar las publicaciones al entrar');
+for (const [nombre, texto] of [
+  ['pantalla Farmacia Q19 lee las publicaciones', "from('farmacia_q19_posts')"],
+  ['ficha de publicación con etiqueta y destacado', 'p.destacado']
+]) {
+  if (indexHtml.includes(texto)) pass(nombre + ' (app)');
+    else fail(`falta ${nombre} en la app`);
+}
+for (const [nombre, texto] of [
+  ['tab de admin Farmacia Q19', "switchTab('admin-farmacia')"],
+  ['lista admin de publicaciones', 'cargarPostsFarmaciaAdmin'],
+  ['modal de alta/edición', 'abrirModalPostFarmacia'],
+  ['activar/archivar', 'alternarPostFarmacia'],
+  ['eliminar', 'borrarPostFarmacia'],
+  ['botón de nueva publicación', 'abrirModalPostFarmacia()']
+]) {
+  if (html.includes(texto)) pass(nombre + ' (admin)');
+    else fail(`falta ${nombre} en el panel de admin`);
+}
+// La migración debe existir y quedar registrada.
+let migracionOk = false;
+try {
+  const { readdir } = await import('node:fs/promises');
+  const migs = await readdir(path.join(root, 'supabase', 'migrations'));
+  migracionOk = migs.some((f) => f.includes('farmacia_q19_posts'));
+} catch { migracionOk = false; }
+if (migracionOk) pass('migración de farmacia_q19_posts guardada en el repo');
+else fail('falta la migración de farmacia_q19_posts en supabase/migrations/');
+
 console.log('\n--- 3b. Tarifas: pantalla propia (no hoja desplegable) con todos los bonos ---');
 if (!indexHtml.includes('native-tarifas-sheet')) pass('sin hoja desplegable de tarifas');
 else fail('la tarjeta de tarifas sigue siendo una hoja desplegable');

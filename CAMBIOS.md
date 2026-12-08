@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.9.0 — 8 dic 2026 · Desarrollo
+
+- **Descripción:** Pantalla propia de Farmacia Q19 en la app con publicaciones editables desde el panel de admin (ámbito: clases)
+- **Validación:** npm test
+- **Tag:** `v18.9`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.9.0.md`
+
 ## v18.8.0 — 8 dic 2026 · Desarrollo
 
 - **Descripción:** Tarifas y bonos como pantalla propia dentro de la app (ya no es hoja desplegable) con el Bono Ilimitado incluido (ámbito: clases)
