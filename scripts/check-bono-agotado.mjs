@@ -91,6 +91,23 @@ else fail('sigue mostrándose "última plaza" en la app');
 if (indexHtml.includes('● DISPONIBLE') && indexHtml.includes('● AVAILABLE')) pass('etiqueta DISPONIBLE/AVAILABLE en la app');
 else fail('falta la etiqueta DISPONIBLE/AVAILABLE en la app');
 
+console.log('\n--- 3b. Tarifas: pantalla propia (no hoja desplegable) con todos los bonos ---');
+if (!indexHtml.includes('native-tarifas-sheet')) pass('sin hoja desplegable de tarifas');
+else fail('la tarjeta de tarifas sigue siendo una hoja desplegable');
+if (indexHtml.includes("case 'tarifas':") && indexHtml.includes('function renderTarifasScreen()')) pass('pantalla tarifas en el router de la app');
+else fail('tarifas no es una pantalla del router');
+for (const [nombre, texto] of [
+  ['Bono Ilimitado (90 €)', "comprarTarifa('bono_ilimitado'"],
+  ['Bono Mensual (65 €)', "comprarTarifa('bono_mensual'"],
+  ['Bono Inicial (40 €)', "comprarTarifa('bono_inicial'"],
+  ['Pack 4 (50 €)', "comprarTarifa('pack_4'"],
+  ['Pack 10 (95 €)', "comprarTarifa('pack_10'"],
+  ['Clase suelta (15 €)', "comprarTarifa('clase_suelta'"]
+]) {
+  if (indexHtml.includes(texto)) pass(nombre);
+  else fail(`falta ${nombre} en la pantalla de tarifas`);
+}
+
 console.log('\n--- 4. Claves i18n ES/EN ---');
 for (const clave of [
   'profile_bono_inicial_status_exhausted',

@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="application-version" content="18.7" />
+    <meta name="application-version" content="18.8" />
     <meta name="description"
         content="GEN Yoga en Albacete: clases de yoga, bienestar integral y consultas guiadas por profesionales." />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.7" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.7" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.8" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.8" />
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>GEN Yoga | Studio</title>
@@ -76,11 +76,11 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="preconnect" href="https://jkjifmrrlyncuwpjhxvk.supabase.co" crossorigin />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
-    <script src="i18n.js?v=18.7"></script>
-    <script src="capacitor-bridge.js?v=18.7" defer></script>
+    <script src="i18n.js?v=18.8"></script>
+    <script src="capacitor-bridge.js?v=18.8" defer></script>
     <link rel="preload" as="image" href="img/logo1.webp" fetchpriority="high" />
 
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.7" />
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.8" />
 
     <style>
         @media (max-height: 820px) {
@@ -847,7 +847,6 @@
 
         #native-detail-sheet,
         #native-booked-sheet,
-        #native-tarifas-sheet,
         #native-confirm-sheet,
         #native-delete-sheet {
             display: none;
@@ -860,7 +859,6 @@
             align-items: flex-end;
         }
         #native-detail-sheet.open,
-        #native-tarifas-sheet.open,
         #native-confirm-sheet.open,
         #native-delete-sheet.open,
         #native-booked-sheet.open {
@@ -1281,7 +1279,7 @@
                             Política de privacidad
                         </a>
                     </div>
-                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.7.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.8.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </div>
@@ -1381,7 +1379,7 @@
                             class="hover:text-sand transition underline decoration-transparent hover:decoration-sand inline-flex items-center py-2 min-h-[44px]"
                             data-i18n="footer_privacy">Política de privacidad</a>
                     </div>
-                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.7.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.8.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </footer>
@@ -1691,12 +1689,6 @@
             </div>
         </div>
 
-        <!-- Sheet Modal de Tarifas / Comprar Bonos -->
-        <div id="native-tarifas-sheet" onclick="if(event.target===this)closeNativeTarifasSheet()">
-            <div class="native-sheet-body" id="native-tarifas-content">
-                <!-- Se rellena dinámicamente -->
-            </div>
-        </div>
 
         <!-- Sheet Modal de Confirmación Nativa (reemplazo moderno de confirm()) -->
         <div id="native-confirm-sheet" onclick="if(event.target===this)closeNativeConfirm()">
@@ -2392,6 +2384,11 @@
                     initialTitle: 'BONO INICIAL (4 CLASES)',
                     initialDesc: '4 sesiones presenciales en el estudio durante 30 días · Sin límite semanal · Ideal para empezar',
                     initialFlexible: 'COMIENZO FLEXIBLE',
+                    unlimitedTop: 'CLASES ILIMITADAS · PRESENCIAL',
+                    unlimitedPrice: '/30 DÍAS',
+                    unlimitedTitle: 'BONO ILIMITADO',
+                    unlimitedDesc: 'Clases regulares ilimitadas en el estudio durante 30 días · 1 clase especial y 1 invitado incluidos',
+                    unlimitedFreedom: 'LIBERTAD TOTAL',
                     pack4Top: 'BONO PACK 4 · PRESENCIAL',
                     pack4Price: '50 € / 60 DÍAS',
                     pack4Title: 'PACK 4 CLASES',
@@ -2684,6 +2681,11 @@
                     initialTitle: 'STARTER PASS (4 CLASSES)',
                     initialDesc: '4 in-person studio sessions over 30 days · No weekly limit · Ideal to start',
                     initialFlexible: 'FLEXIBLE START',
+                    unlimitedTop: 'UNLIMITED CLASSES · IN-PERSON',
+                    unlimitedPrice: '/30 DAYS',
+                    unlimitedTitle: 'UNLIMITED PASS',
+                    unlimitedDesc: 'Unlimited regular studio classes for 30 days · 1 special class and 1 guest included',
+                    unlimitedFreedom: 'TOTAL FREEDOM',
                     pack4Top: '4-CLASS IN-PERSON PACK',
                     pack4Price: '50 € / 60 DAYS',
                     pack4Title: '4-CLASS PACK',
@@ -3030,7 +3032,7 @@
             function renderNativeSupportBlockHtml() {
                 const diag = (window.gyTelemetry && typeof window.gyTelemetry.getDiagnostics === 'function')
                     ? window.gyTelemetry.getDiagnostics()
-                    : { label: 'v18.7 (build 289) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
+                    : { label: 'v18.8 (build 289) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
                 return `
                     <div id="native-support-card" style="margin-top:22px;padding:12px 14px;border-radius:16px;background:rgba(78,52,46,0.045);border:1px solid rgba(78,52,46,0.1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
                         <div style="min-width:0">
@@ -3240,6 +3242,7 @@
             window.nativeGo = function(tab) {
                 try { window.gyHaptic && window.gyHaptic('selection'); } catch (_) {}
                 currentTab = tab;
+                window.currentTab = tab;
                 if (nativeTabHistory[nativeTabHistory.length - 1] !== tab) {
                     nativeTabHistory.push(tab);
                 }
@@ -3277,11 +3280,6 @@
                     closeNativeDetail();
                     return true;
                 }
-                const tarifasSheet = document.getElementById('native-tarifas-sheet');
-                if (tarifasSheet && tarifasSheet.classList.contains('open')) {
-                    closeNativeTarifasSheet();
-                    return true;
-                }
                 if (currentTab === 'perfil' && !currentUser) {
                     if (authMode === 'recovery' && nativeRecoveryStep === 2) {
                         setNativeRecoveryStep(1);
@@ -3296,6 +3294,7 @@
                     nativeTabHistory.pop();
                     const prevTab = nativeTabHistory[nativeTabHistory.length - 1] || 'home';
                     currentTab = prevTab;
+                    window.currentTab = prevTab;
                     const tabs = ['home', 'clases', 'consultas', 'eventos', 'perfil'];
                     tabs.forEach(t => {
                         const btn = document.getElementById('tab-btn-' + t);
@@ -3509,6 +3508,7 @@
                 const prevScrollTop = container.scrollTop || 0;
                 const formSnapshot = (!currentUser && currentTab === 'perfil') ? captureNativeFormState(container) : null;
 
+                window.currentTab = currentTab;
                 switch (currentTab) {
                     case 'home':
                         container.innerHTML = renderHomeScreen();
@@ -3521,6 +3521,9 @@
                         break;
                     case 'eventos':
                         container.innerHTML = renderEventosScreen();
+                        break;
+                    case 'tarifas':
+                        container.innerHTML = renderTarifasScreen();
                         break;
                     case 'perfil':
                         container.innerHTML = renderPerfilScreen();
@@ -3574,7 +3577,7 @@
                                     <small style="font-size:0.75rem;opacity:.7;display:block">${balanceSub}</small>
                                 </div>
                             </div>
-                            <button type="button" onclick="openNativeTarifasSheet()" style="background:var(--p);color:#fff;border:none;border-radius:14px;padding:10px 14px;min-height:44px;font-size:0.75rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
+                            <button type="button" onclick="nativeGo('tarifas')" style="background:var(--p);color:#fff;border:none;border-radius:14px;padding:10px 14px;min-height:44px;font-size:0.75rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto">
                                 <span>+</span> ${nTr('rechargePassesBtn')}
                             </button>
                         </div>
@@ -3754,7 +3757,7 @@
                         <div class="ami-foto" onclick="nativeGo('eventos')" style="min-height:115px;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),linear-gradient(135deg,#5a3d26,#1e130b)">
                             <b style="font-size:17px">${nTr('gridEventos')}</b>
                         </div>
-                        <div class="ami-foto" onclick="openNativeTarifasSheet()" style="min-height:115px;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),linear-gradient(135deg,#4e342e,#20110c)">
+                        <div class="ami-foto" onclick="nativeGo('tarifas')" style="min-height:115px;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),linear-gradient(135deg,#4e342e,#20110c)">
                             <b style="font-size:17px">${nTr('gridTarifas')}</b>
                         </div>
                         <div class="ami-foto" onclick="window.open('https://www.google.com/maps/place/GEN+Yoga/@38.9949298,-1.8671035,511m/data=!3m2!1e3!4b1!4m6!3m5!1s0xd665fc18e428caf:0x9efcbd7f5fdb3e1e!8m2!3d38.9949257!4d-1.8645286!16s%2Fg%2F11zd4y51p2?entry=ttu','_system')" style="min-height:115px;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),linear-gradient(135deg,#2e6b4f,#12291f)">
@@ -4113,7 +4116,7 @@
                             <b>${bonoMensual}</b>
                             <span>${nombre} · ${email}</span>
                             ${caducidadHtml}
-                            <button type="button" class="a-btn" style="margin-top:12px;padding:10px;font-size:13px" onclick="openNativeTarifasSheet()">${nTr('viewRatesBtn')}</button>
+                            <button type="button" class="a-btn" style="margin-top:12px;padding:10px;font-size:13px" onclick="nativeGo('tarifas')">${nTr('viewRatesBtn')}</button>
                         </div>
 
                         <h4 id="native-bookings-heading" style="margin-top:18px;font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:.6">${nTr('activeBookingsTitle')}</h4>
@@ -4160,7 +4163,7 @@
                                 </div>
                             </div>
 
-                            <div class="native-menu-item" onclick="openNativeTarifasSheet()">
+                            <div class="native-menu-item" onclick="nativeGo('tarifas')">
                                 <div class="dot">💳</div>
                                 <div><b>${nTr('buyPassesOption')}</b><small>${nTr('buyPassesOptionSub')}</small></div>
                             </div>
@@ -4758,7 +4761,7 @@
                 } else if (libres === 0) {
                     actionBtn = `<button type="button" class="a-btn" disabled style="background:#d1d5db;color:#4b5563;box-shadow:none;cursor:not-allowed">${lang === 'en' ? 'Class full · No spots left' : 'Clase completa · Sin plazas'}</button>`;
                 } else if (isNativeRestrictedClass(cl)) {
-                    actionBtn = `<button type="button" class="a-btn" onclick="closeNativeDetail();openNativeTarifasSheet()">${lang === 'en' ? 'Book event / special class' : 'Reservar taller o clase especial'}</button>`;
+                    actionBtn = `<button type="button" class="a-btn" onclick="closeNativeDetail();nativeGo('tarifas')">${lang === 'en' ? 'Book event / special class' : 'Reservar taller o clase especial'}</button>`;
                 } else {
                     const bonos = getNativeAvailableClassCredits(cl.fecha_inicio);
                     const isBonoMensualVigente = isNativeRecurringCoverForDate(cl.fecha_inicio);
@@ -4772,7 +4775,7 @@
                         actionBtn = `<button type="button" class="a-btn" id="native-btn-confirm-res" style="background:#1e6b43" onclick="confirmNativeBooking('${cl.id}')">${nTr('welcomeFreeBookingBtn')}</button>`;
                         creditLineHtml = `<div style="font-size:12px;font-weight:700;color:#1e6b43;background:#e3f3e9;border-radius:10px;padding:8px 12px;margin-bottom:12px;text-align:center">${nTr('creditWillUseFree')}</div>`;
                     } else {
-                        actionBtn = `<button type="button" class="a-btn" onclick="closeNativeDetail();openNativeTarifasSheet()">${nTr('buyPassesToBookBtn')}</button>`;
+                        actionBtn = `<button type="button" class="a-btn" onclick="closeNativeDetail();nativeGo('tarifas')">${nTr('buyPassesToBookBtn')}</button>`;
                         creditLineHtml = `<div style="font-size:12px;font-weight:700;color:#8a5a20;background:#fdf3e0;border-radius:10px;padding:8px 12px;margin-bottom:12px;text-align:center">${nTr('creditWillNeedPurchase')}</div>`;
                     }
                 }
@@ -4819,22 +4822,30 @@
                 if (sheet) sheet.classList.remove('open');
             };
 
-            // HOJA DE TARIFAS: COMPRA DIRECTA VÍA STRIPE CHECKOUT
-            window.openNativeTarifasSheet = function() {
+            // PANTALLA DE TARIFAS Y BONOS (página interna de la app, no hoja desplegable)
+            function renderTarifasScreen() {
                 const lang = getNativeLang();
-                const sheetBody = document.getElementById('native-tarifas-content');
-                if (!sheetBody) return;
-
-                sheetBody.innerHTML = `
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                        <button type="button" class="a-link" onclick="closeNativeTarifasSheet()">${nTr('backBtn')}</button>
-                        <span class="ami-kicker" style="font-size:10px">${nTr('officialRatesBadge')}</span>
+                return `
+                    <div class="ami-kicker" style="margin-top:6px">
+                        <button type="button" class="a-link" style="opacity:.75" onclick="__handleNativeBack()">← ${nTr('backBtn')}</button>
                     </div>
-                    <div class="ami-title" style="font-size:26px">${nTr('ratesTitle')}</div>
-                    <p class="a-sub" style="font-size:13px;margin-bottom:10px">${nTr('ratesSub')}</p>
-                    <div style="font-size:12px;font-weight:700;color:#4e342e;background:rgba(143,107,45,0.12);border:1px solid rgba(143,107,45,0.28);border-radius:12px;padding:9px 12px;margin-bottom:14px">${nTr('ratesInPersonNote')}</div>
+                    <div class="ami-kicker" style="margin-top:2px">${nTr('officialRatesBadge')}</div>
+                    <div class="ami-title">${nTr('ratesTitle')}</div>
+                    <p class="a-sub">${nTr('ratesSub')}</p>
+                    <div style="font-size:12px;font-weight:700;color:#4e342e;background:rgba(143,107,45,0.12);border:1px solid rgba(143,107,45,0.28);border-radius:12px;padding:9px 12px;margin:8px 0 14px">${nTr('ratesInPersonNote')}</div>
 
-                    <!-- 1. Bono Mensual -->
+                    <!-- 1. Bono Ilimitado (dorado) -->
+                    <div class="ami-price" style="border:2px solid #d97706;box-shadow:0 10px 28px rgba(217,119,6,.16)">
+                        <div class="top"><span>${nTr('unlimitedTop')}</span><span class="pr"><b style="color:#b45309">90 €</b><small>${nTr('unlimitedPrice')}</small></span></div>
+                        <h3 style="color:#92400e">♾️ ${nTr('unlimitedTitle')}</h3>
+                        <p>${nTr('unlimitedDesc')}</p>
+                        <div class="foot">
+                            <span>${nTr('unlimitedFreedom')}</span>
+                            <button type="button" class="ami-bookbtn" style="background:#d97706" onclick="comprarTarifa('bono_ilimitado', this)">${nTr('contractBtn')}</button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Bono Mensual -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('monthlyTop')}</span><span class="pr"><b>65 €</b><small>${nTr('monthlyPrice')}</small></span></div>
                         <h3>${nTr('monthlyTitle')}</h3>
@@ -4845,7 +4856,7 @@
                         </div>
                     </div>
 
-                    <!-- 2. Bono Inicial -->
+                    <!-- 3. Bono Inicial -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('initialTop')}</span><span class="pr"><b>40 €</b><small>${nTr('initialPrice')}</small></span></div>
                         <h3>${nTr('initialTitle')}</h3>
@@ -4856,7 +4867,7 @@
                         </div>
                     </div>
 
-                    <!-- 3. Pack 4 Clases -->
+                    <!-- 4. Pack 4 Clases -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('pack4Top')}</span><span class="pr"><b>50 €</b><small>/${lang === 'en' ? '60 DAYS' : '60 DÍAS'}</small></span></div>
                         <h3>${nTr('pack4Title')}</h3>
@@ -4867,7 +4878,7 @@
                         </div>
                     </div>
 
-                    <!-- 4. Pack 10 Clases -->
+                    <!-- 5. Pack 10 Clases -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('pack10Top')}</span><span class="pr"><b>95 €</b><small>/${lang === 'en' ? '60 DAYS' : '60 DÍAS'}</small></span></div>
                         <h3>${nTr('pack10Title')}</h3>
@@ -4878,7 +4889,7 @@
                         </div>
                     </div>
 
-                    <!-- 5. Clase Suelta -->
+                    <!-- 6. Clase Suelta -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('singleTop')}</span><span class="pr"><b>15 €</b><small>${nTr('singlePrice')}</small></span></div>
                         <h3>${nTr('singleTitle')}</h3>
@@ -4889,14 +4900,14 @@
                         </div>
                     </div>
 
-                    <!-- 6. Talleres -->
+                    <!-- 7. Talleres -->
                     <div class="ami-price">
                         <div class="top"><span>${nTr('workshopTop')}</span><span class="pr"><b>25 - 35 €</b><small>${nTr('workshopPrice')}</small></span></div>
                         <h3>${nTr('workshopTitle')}</h3>
                         <p>${nTr('workshopDesc')}</p>
                         <div class="foot">
                             <span>${nTr('workshopLimited')}</span>
-                            <button type="button" class="ami-bookbtn" onclick="closeNativeTarifasSheet();nativeGo('eventos')">${nTr('seeWorkshopsBtn')}</button>
+                            <button type="button" class="ami-bookbtn" onclick="nativeGo('eventos')">${nTr('seeWorkshopsBtn')}</button>
                         </div>
                     </div>
 
@@ -4906,17 +4917,16 @@
                         </button>
                     </div>
                 `;
-
-                const sheet = document.getElementById('native-tarifas-sheet');
-                if (sheet) sheet.classList.add('open');
-            };
-
-            window.closeNativeTarifasSheet = function() {
-                const sheet = document.getElementById('native-tarifas-sheet');
-                if (sheet) sheet.classList.remove('open');
-            };
+            }
 
             // COMPRA DIRECTA EN STRIPE SIN RECARGA DE PÁGINA
+            // (La tarjeta de tarifas es ahora una pantalla: "cerrarla" es volver atrás.)
+            window.closeNativeTarifasSheet = function() {
+                if (currentTab === 'tarifas' && typeof window.__handleNativeBack === 'function') {
+                    window.__handleNativeBack();
+                }
+            };
+
             window.comprarTarifa = async function(lookupKey, btnEl) {
                 const lang = getNativeLang();
                 if (!currentUser) {
@@ -5692,7 +5702,7 @@
                         cancelText: lang === 'en' ? 'Close' : 'Cerrar',
                         confirmColor: '#c0392b',
                         onConfirm: () => {
-                            openNativeTarifasSheet();
+                            nativeGo('tarifas');
                         }
                     });
                 }
@@ -5964,7 +5974,7 @@
         })();
 
     </script>
-    <script src="version-badge.js?v=18.7" defer></script>
+    <script src="version-badge.js?v=18.8" defer></script>
 </body>
 
 </html>

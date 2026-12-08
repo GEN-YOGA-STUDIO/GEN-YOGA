@@ -247,12 +247,11 @@
           return true;
         }
       }
-      if (typeof window.closeNativeTarifasSheet === 'function') {
-        var tarifasSheet = document.getElementById('native-tarifas-sheet');
-        if (tarifasSheet && tarifasSheet.classList.contains('open')) {
-          window.closeNativeTarifasSheet();
-          return true;
-        }
+      // v18.8: Tarifas es una pantalla propia de la app (no una hoja): al volver
+      // atrás sale de ella antes que de la ficha de clase.
+      if (typeof window.closeNativeTarifasSheet === 'function' && window.currentTab === 'tarifas') {
+        window.closeNativeTarifasSheet();
+        return true;
       }
       if (typeof window.closeNativeDetail === 'function') {
         var sheet = document.getElementById('native-detail-sheet');
