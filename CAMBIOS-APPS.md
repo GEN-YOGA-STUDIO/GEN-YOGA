@@ -17,6 +17,14 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.5.2 (Build 290) — 8 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Bono agotado al consumir todas las clases del Bono Inicial/Mensual, consultas fuera del horario de CLASES y estados Disponible/Completa sin recuento de plazas
+- **Build:** #290 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
+
 ## v18.5.1 (Build 289) — 12 ene 2026 · Parche / Rendimiento y suite de pruebas
 
 - **Ámbito:** Apps móviles nativas iOS y Android (assets web) + suite de pruebas de backend.
