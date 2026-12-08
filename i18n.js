@@ -3150,6 +3150,24 @@ document.addEventListener('DOMContentLoaded', () => {
             langDiv.style.left = 'auto';
         }
         
+        // En pantallas estrechas la franja de pestañas de clases.html queda justo
+        // debajo: el pill no debe taparla (bloqueaba el toque en CONSULTAS).
+        if (!isNative && window.innerWidth < 720) {
+            const controles = ['#btn-cat-yoga', '#btn-cat-consultas', '#btn-cat-talleres']
+                .map(sel => document.querySelector(sel))
+                .filter(Boolean);
+            let limite = 0;
+            controles.forEach(el => {
+                const b = el.getBoundingClientRect().bottom;
+                if (b > limite) limite = b;
+            });
+            const actual = parseFloat(langDiv.style.top);
+            const deseado = limite > 0 ? Math.round(limite + 12) : 0;
+            if (deseado > 0 && (!Number.isFinite(actual) || deseado > actual)) {
+                langDiv.style.top = deseado + 'px';
+            }
+        }
+        
         langDiv.style.zIndex = '1050'; // Above page content, but below SweetAlert (1060) so modals stay usable.
         langDiv.style.backgroundColor = '#795244'; // Elegant brand brown
         langDiv.style.border = '1px solid rgba(248, 246, 242, 0.15)';
