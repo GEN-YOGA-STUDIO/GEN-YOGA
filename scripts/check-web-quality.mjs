@@ -195,7 +195,9 @@ async function checkLocalReference(fileName, rawReference) {
 }
 
 const actualPages = (await readdir(root))
-  .filter((name) => name.toLowerCase().endsWith('.html'))
+  // Las copias de conflicto de OneDrive ("…-Jaime's Mac mini.html") son basura
+  // ignorada por .gitignore: nunca deben contar como página publicable.
+  .filter((name) => name.toLowerCase().endsWith('.html') && !/mac mini/i.test(name))
   .sort((a, b) => a.localeCompare(b));
 if (actualPages.join('|') !== expectedPages.join('|')) {
   errors.push(`Páginas inesperadas. Esperadas: ${expectedPages.join(', ')}; encontradas: ${actualPages.join(', ')}`);

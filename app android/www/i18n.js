@@ -600,6 +600,11 @@ const translations = {
         "profile_bono_inicial_status_active": "Activo ahora",
         "profile_bono_inicial_status_future": "Comprado · próximo",
         "profile_bono_inicial_status_ended": "Finalizado",
+        "profile_bono_inicial_status_exhausted": "Agotado",
+        "profile_bono_mensual_status_exhausted": "Agotado",
+        "profile_bono_status_exhausted_hint": "Has gastado todas las clases de este bono. Renuévalo para seguir reservando.",
+        "profile_bono_renew_button": "Renovar bono",
+        "profile_bono_card_title_exhausted": "{plan} agotado: {month} · Clic para ver desglose y renovar",
         "profile_bono_inicial_benefit_classes": "4 clases regulares en 30 días",
         "profile_bono_inicial_none": "Aún no has contratado ningún Bono Inicial.",
         "profile_sign_in_bono_inicial": "Debes iniciar sesión para adquirir el Bono Inicial.",
@@ -1916,6 +1921,7 @@ const translations = {
         "profile_bono_inicial_status_active": "Active now",
         "profile_bono_inicial_status_future": "Purchased · upcoming",
         "profile_bono_inicial_status_ended": "Finished",
+        "profile_bono_inicial_status_exhausted": "Exhausted",
         "profile_bono_inicial_benefit_classes": "4 regular classes in 30 days",
         "profile_bono_inicial_none": "You have not purchased any Starter Pass yet.",
         "profile_sign_in_bono_inicial": "You must sign in to purchase the Starter Pass.",
@@ -1932,6 +1938,10 @@ const translations = {
         "profile_bono_mensual_status_active": "Active now",
         "profile_bono_mensual_status_future": "Purchased · upcoming",
         "profile_bono_mensual_status_ended": "Finished",
+        "profile_bono_mensual_status_exhausted": "Exhausted",
+        "profile_bono_status_exhausted_hint": "You have used all the classes on this pass. Renew it to keep booking.",
+        "profile_bono_renew_button": "Renew pass",
+        "profile_bono_card_title_exhausted": "{plan} exhausted: {month} · Tap for details and renewal",
         "profile_bono_mensual_benefit_classes": "8 regular classes in 30 days",
         "profile_bono_mensual_none": "You have not purchased any Monthly Pass yet.",
         "profile_sign_in_bono_mensual": "You must sign in to purchase the Monthly Pass.",
@@ -3133,11 +3143,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 langDiv.style.top = 'calc(var(--gy-notch-shield-height, 42px) + 14px)';
                 langDiv.style.right = '16px';
             } else {
-                // Sin marquesina el pill se pega arriba: el banner de cert es
-                // informativo y no debe empujar el selector sobre el header de
-                // la página (en clases.html llegaba a tapar la pestaña
-                // CONSULTAS en móvil, dejándola incliclicable).
-                langDiv.style.top = '16px';
+                langDiv.style.top = (certBannerHeight + 16) + 'px';
                 langDiv.style.right = '24px';
             }
             langDiv.style.bottom = 'auto';

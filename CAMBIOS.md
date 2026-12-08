@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.7.0 — 8 dic 2026 · Desarrollo
+
+- **Descripción:** Mostrar bono agotado al gastar las clases del Bono Inicial o Mensual y limpiar el horario de la app sin consultas ni recuento de plazas (ámbito: bonos)
+- **Validación:** npm test
+- **Tag:** `v18.7`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.7.0.md`
+
 ## v18.6.2 — 3 dic 2026 · Desarrollo
 
 - **Descripción:** Nuevo orden de navegacion: el boton Clases de la landing abre directamente el calendario publico (clases.html#calendario-publico), el boton de atras del calendario vuelve a la landing y la pestana Ver sesiones lleva a la vista clasica de clases (ámbito: clases)
