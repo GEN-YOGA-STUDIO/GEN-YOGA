@@ -130,6 +130,8 @@ if (CANCEL_REVIEW) {
     console.log(`  🧪 Dry-run: se dejaría el envío ${inFlight.id} (${inFlight.attributes?.state}) intacto.`);
   } else {
     console.log(`  🛑 Sacando ${inFlight.id} (${inFlight.attributes?.state}) del envío a revisión...`);
+
+    // 1) PATCH submitted=false (ruta clásica; Apple ya la rechaza con 409)
     try {
       await auth('PATCH', `/v1/reviewSubmissions/${inFlight.id}`, {
         data: {
@@ -140,15 +142,38 @@ if (CANCEL_REVIEW) {
       });
       console.log('  ✅ Envío cancelado (submitted=false): la versión vuelve a estado editable.');
     } catch (err) {
-      console.warn(`  ⚠️ No se pudo cancelar por PATCH: ${err.message}`);
-      const items = inFlight.relationships?.items?.data || [];
-      for (const item of items) {
-        try {
-          await auth('DELETE', `/v1/reviewSubmissionItems/${item.id}`);
-          console.log(`  ✅ Item de revisión ${item.id} eliminado.`);
-        } catch (e2) {
-          console.warn(`  ⚠️ No se pudo eliminar el item ${item.id}: ${e2.message}`);
-        }
+      console.warn(`  ⚠️ PATCH submitted=false no aplica aquí: ${err.message}`);
+    }
+
+    // 2) Desvincular la versión del envío borrando sus ítems
+    let items = [];
+    try {
+      const full = await auth('GET', `/v1/reviewSubmissions/${inFlight.id}?include=items`);
+      items = full?.data?.relationships?.items?.data || [];
+    } catch (err) {
+      console.warn(`  ⚠️ No se pudieron leer los ítems del envío: ${err.message}`);
+    }
+    for (const item of items) {
+      try {
+        await auth('DELETE', `/v1/reviewSubmissionItems/${item.id}`);
+        console.log(`  ✅ Item de revisión ${item.id} eliminado.`);
+      } catch (err) {
+        console.warn(`  ⚠️ No se pudo eliminar el item ${item.id}: ${err.message}`);
+      }
+    }
+
+    // 3) Si sigue sin apartarse, borrar el submission completo
+    const stillThere = (subs?.data || []).find(
+      (s) =>
+        s.id === inFlight.id &&
+        ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'READY_FOR_REVIEW'].includes(s.attributes?.state)
+    );
+    if (stillThere) {
+      try {
+        await auth('DELETE', `/v1/reviewSubmissions/${inFlight.id}`);
+        console.log('  ✅ Envío de revisión eliminado.');
+      } catch (err) {
+        console.warn(`  ⚠️ No se pudo eliminar el envío ${inFlight.id}: ${err.message}`);
       }
     }
   }
