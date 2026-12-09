@@ -1,0 +1,60 @@
+name: Submit iOS to Review (auto)
+
+# Envía la versión de App Store a revisión EN CUANTO el hueco queda libre.
+#
+# Apple solo admite una versión en revisión por app y la API no permite cancelar
+# un envío ya en revisión (PATCH 409, DELETE 403/409). Por eso este cron no
+# intenta quitar la versión anterior: la deja estar y, en cuanto sale de revisión
+# (la aprueba Apple, la rechaza o la quitas a mano en App Store Connect), envía
+# la nueva.
+#
+# Es idempotente: si la versión ya está en revisión/publicación, no hace nada.
+# Se lanza también a mano: gh workflow run submit-ios-auto --ref main -f version=18.8 -f build=293
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión de App Store (vacío = la del repo)'
+        required: false
+        default: ''
+      build:
+        description: 'Build number (vacío = el del repo)'
+        required: false
+        default: ''
+      whats-new:
+        description: 'Novedades para la ficha'
+        required: false
+        default: 'Correcciones y mejoras'
+
+jobs:
+  auto-submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolver versión/build
+        id: ver
+        run: |
+          VERSION="${{ inputs.version }}"
+          [ -z "$VERSION" ] && VERSION=$(node -e "const fs = require('fs'); const v = fs.existsSync('app-version.json') ? require('./app-version.json').short : require('./package.json').version.split('.').slice(0,2).join('.'); console.log(v);")
+          BUILD="${{ inputs.build }}"
+          [ -z "$BUILD" ] && BUILD=$(grep -m1 'versionCode' "app android/android/app/build.gradle" | grep -o '[0-9]*')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+      - name: Enviar a revisión si el hueco está libre
+        env:
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          node scripts/submit-testflight.mjs \
+            --auto \
+            --version "${{ steps.ver.outputs.version }}" \
+            --build "${{ steps.ver.outputs.build }}" \
+            --whats-new "${{ inputs.whats-new || 'Correcciones y mejoras' }}"

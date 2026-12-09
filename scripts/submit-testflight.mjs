@@ -14,6 +14,9 @@ import crypto from 'node:crypto';
 //   APP_STORE_CONNECT_P8="<contenido .p8>" node scripts/submit-testflight.mjs --cancel-review \
 //     [--delete-version 13.13] [--dry-run]      -> sacar del envío de revisión la versión actual
 //
+//   node scripts/submit-testflight.mjs --auto --version 18.8 --build 293 --whats-new "…"
+//     -> solo envía si no hay otra versión en revisión (para el cron de submit-ios-auto)
+//
 // La clave también puede venir del secreto APP_STORE_CONNECT_PRIVATE_KEY en CI.
 const args = process.argv.slice(2);
 const get = (name, def = null) => {
@@ -23,6 +26,7 @@ const get = (name, def = null) => {
 
 const CANCEL_REVIEW = args.includes('--cancel-review');
 const DRY_RUN = args.includes('--dry-run');
+const AUTO = args.includes('--auto');
 const DELETE_VERSION = get('delete-version');
 const VERSION = get('version');
 const BUILD = get('build');
@@ -213,6 +217,25 @@ console.log(`  ✅ App: ${app.attributes?.name} (${app.id})`);
 
 // 2. Versión editable existente o nueva
 const versions = await auth('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=${PLATFORM}&limit=50`);
+
+// Modo --auto: Apple solo admite una versión en revisión por app. Si otra
+// versión la está ocupando, no se toca nada y se sale en verde (reintentará el cron).
+if (AUTO) {
+  const EN_REVISION = ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_APPLE_RELEASE', 'PENDING_DEVELOPER_RELEASE'];
+  const enRevision = (versions?.data || []).filter((v) => EN_REVISION.includes(v.attributes?.appStoreState));
+  if (enRevision.length > 0) {
+    const ya = enRevision.find((v) => v.attributes?.versionString === VERSION);
+    if (ya) {
+      console.log(`  ✅ La versión ${VERSION} ya está en revisión/publicación (${ya.attributes?.appStoreState}); nada que hacer.`);
+    } else {
+      const estados = enRevision.map((v) => `${v.attributes?.versionString} (${v.attributes?.appStoreState})`).join(', ');
+      console.log(`  ⏳ Hueco de revisión ocupado: ${estados}. No se envía nada; se reintentará más adelante.`);
+    }
+    process.exit(0);
+  }
+  console.log(`  🟢 Hueco de revisión libre: se envía v${VERSION} (build ${BUILD}).`);
+}
+
 let version = (versions?.data || []).find((v) => v.attributes?.versionString === VERSION);
 if (version) {
   console.log(`  ✅ Versión ${VERSION} ya existe (${version.id}, estado: ${version.attributes?.appStoreState})`);
@@ -230,17 +253,34 @@ if (version) {
     console.log(`  ✅ Versión ${VERSION} creada (${version.id})`);
   } catch (e) {
     if (!String(e.message).includes('409')) throw e;
-    // Solo cabe una versión editable: si la que ocupa el hueco está en
-    // PREPARE (p. ej. una 13.13 que nunca se envió y Apple no deja borrar
-    // porque ya tiene builds), se ABSORBE renombrándola a la objetivo.
-    const stale = (versions?.data || []).find(
-      (v) => v.attributes?.versionString !== VERSION && v.attributes?.appStoreState === 'PREPARE_FOR_SUBMISSION',
-    );
+    // Solo cabe una versión editable: si la que ocupa el hueco está en modo
+    // editable (p. ej. una 18.6 que Apple rechazó o que se sacó de revisión),
+    // se ABSORBE renombrándola a la objetivo.
+    const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'REJECTED', 'DEVELOPER_REJECTED', 'READY_FOR_SUBMISSION'];
+    const stale = (versions?.data || [])
+      .filter(
+        (v) => v.attributes?.versionString !== VERSION && EDITABLE.includes(v.attributes?.appStoreState)
+      )
+      .sort((a, b) => {
+        const num = (x) => String(x.attributes?.versionString).split('.').map((n) => parseInt(n, 10) || 0);
+        const pa = num(a);
+        const pb = num(b);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const d = (pb[i] || 0) - (pa[i] || 0);
+          if (d !== 0) return d;
+        }
+        return 0;
+      })[0];
     if (!stale) {
       throw new Error(
         `${e.message}\nApple solo admite una versión editable/por app: hay otra versión bloqueando el hueco. ` +
           `Sácala con: node scripts/submit-testflight.mjs --cancel-review [--delete-version <x.y>]`
       );
+    }
+    if (stale.attributes?.appStoreState !== 'PREPARE_FOR_SUBMISSION') {
+      // Renombrar una versión rechazada (o lista para enviar) sobrevive: se pierde
+      // el rechazo, gana la versión nueva, que es justo lo que se busca aquí.
+      console.log(`  ♻️ Versión ${stale.attributes?.versionString} (${stale.attributes?.appStoreState}) reutilizada como ${VERSION}.`);
     }
     const patched = await auth('PATCH', `/v1/appStoreVersions/${stale.id}`, {
       data: { type: 'appStoreVersions', id: stale.id, attributes: { versionString: VERSION } },
