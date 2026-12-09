@@ -11,6 +11,9 @@ import crypto from 'node:crypto';
 //   APP_STORE_CONNECT_P8="<contenido .p8>" node scripts/submit-testflight.mjs \
 //     --version 13.13 --build 252 --whats-new "Correcciones y mejoras" [--platform IOS]
 //
+//   APP_STORE_CONNECT_P8="<contenido .p8>" node scripts/submit-testflight.mjs --cancel-review \
+//     [--delete-version 13.13] [--dry-run]      -> sacar del envío de revisión la versión actual
+//
 // La clave también puede venir del secreto APP_STORE_CONNECT_PRIVATE_KEY en CI.
 const args = process.argv.slice(2);
 const get = (name, def = null) => {
@@ -18,6 +21,9 @@ const get = (name, def = null) => {
   return i >= 0 ? args[i + 1] : def;
 };
 
+const CANCEL_REVIEW = args.includes('--cancel-review');
+const DRY_RUN = args.includes('--dry-run');
+const DELETE_VERSION = get('delete-version');
 const VERSION = get('version');
 const BUILD = get('build');
 const WHATS_NEW = get('whats-new', 'Correcciones y mejoras');
@@ -27,8 +33,10 @@ const KEY_ID = process.env.APP_STORE_CONNECT_KEY_ID || 'W475U96PNK';
 const ISSUER_ID = process.env.APP_STORE_CONNECT_ISSUER_ID || 'c8f0f943-872c-4153-b89a-86fb7cc78b8f';
 const P8 = process.env.APP_STORE_CONNECT_P8 || process.env.APP_STORE_CONNECT_PRIVATE_KEY;
 
-if (!VERSION || !BUILD) {
+if (!CANCEL_REVIEW && (!VERSION || !BUILD)) {
   console.error('\n❌ Uso: node scripts/submit-testflight.mjs --version <x.y> --build <n> [--whats-new "texto"]');
+  console.error('   Ejemplos: node scripts/submit-testflight.mjs --version 18.8 --build 293 --whats-new "…"');
+  console.error('   Cancelar revisión: node scripts/submit-testflight.mjs --cancel-review [--delete-version 18.6] [--dry-run]');
   process.exit(1);
 }
 if (!P8 || !P8.includes('BEGIN PRIVATE KEY')) {
@@ -88,6 +96,88 @@ const auth = async (method, path, body = null) => {
   }
 };
 
+// Modo --cancel-review: saca del envío formal de Apple la versión que está en
+// revisión (Apple solo admite una versión en revisión por app). Se usa para
+// sustituir una versión ya enviada por una posterior más completa.
+if (CANCEL_REVIEW) {
+  console.log(`\n🍎 Cancel Review — ${BUNDLE_ID}`);
+  const apps = await auth('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE_ID)}&limit=1`);
+  const app = apps?.data?.[0];
+  if (!app) throw new Error(`App con bundleId ${BUNDLE_ID} no encontrada en App Store Connect.`);
+  console.log(`  ✅ App: ${app.attributes?.name} (${app.id})`);
+
+  const listVersions = async () =>
+    (await auth('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=${PLATFORM}&limit=50`))?.data || [];
+
+  const versions = await listVersions();
+  console.log('  📄 Versiones iOS en App Store Connect:');
+  for (const v of versions) {
+    console.log(`     • ${v.attributes?.versionString} → ${v.attributes?.appStoreState}`);
+  }
+
+  const subs = await auth('GET', `/v1/apps/${app.id}/reviewSubmissions?filter[platform]=${PLATFORM}&limit=50`);
+  const allSubs = subs?.data || [];
+  for (const s of allSubs) {
+    console.log(`  📨 reviewSubmission ${s.id} → ${s.attributes?.state}`);
+  }
+  const inFlight = allSubs.find((s) =>
+    ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'READY_FOR_REVIEW'].includes(s.attributes?.state)
+  );
+
+  if (!inFlight) {
+    console.log('  ℹ️ No hay ningún envío en revisión activo.');
+  } else if (DRY_RUN) {
+    console.log(`  🧪 Dry-run: se dejaría el envío ${inFlight.id} (${inFlight.attributes?.state}) intacto.`);
+  } else {
+    console.log(`  🛑 Sacando ${inFlight.id} (${inFlight.attributes?.state}) del envío a revisión...`);
+    try {
+      await auth('PATCH', `/v1/reviewSubmissions/${inFlight.id}`, {
+        data: {
+          type: 'reviewSubmissions',
+          id: inFlight.id,
+          attributes: { submitted: false },
+        },
+      });
+      console.log('  ✅ Envío cancelado (submitted=false): la versión vuelve a estado editable.');
+    } catch (err) {
+      console.warn(`  ⚠️ No se pudo cancelar por PATCH: ${err.message}`);
+      const items = inFlight.relationships?.items?.data || [];
+      for (const item of items) {
+        try {
+          await auth('DELETE', `/v1/reviewSubmissionItems/${item.id}`);
+          console.log(`  ✅ Item de revisión ${item.id} eliminado.`);
+        } catch (e2) {
+          console.warn(`  ⚠️ No se pudo eliminar el item ${item.id}: ${e2.message}`);
+        }
+      }
+    }
+  }
+
+  if (DELETE_VERSION) {
+    const target = versions.find((v) => v.attributes?.versionString === DELETE_VERSION);
+    if (!target) {
+      console.log(`  ℹ️ No existe la versión ${DELETE_VERSION}.`);
+    } else if (DRY_RUN) {
+      console.log(`  🧪 Dry-run: no se borraría la versión ${DELETE_VERSION} (${target.id}).`);
+    } else {
+      try {
+        await auth('DELETE', `/v1/appStoreVersions/${target.id}`);
+        console.log(`  🗑️ Versión ${DELETE_VERSION} eliminada.`);
+      } catch (err) {
+        console.warn(`  ⚠️ No se pudo eliminar la versión ${DELETE_VERSION}: ${err.message}`);
+      }
+    }
+  }
+
+  if (!DRY_RUN) {
+    const after = await listVersions();
+    for (const v of after) {
+      console.log(`  📄 ${v.attributes?.versionString} → ${v.attributes?.appStoreState}`);
+    }
+  }
+  process.exit(0);
+}
+
 console.log(`\n🍎 Submit v${VERSION} (build ${BUILD}) a revisión — ${BUNDLE_ID}`);
 
 // 1. App por bundleId
@@ -121,7 +211,12 @@ if (version) {
     const stale = (versions?.data || []).find(
       (v) => v.attributes?.versionString !== VERSION && v.attributes?.appStoreState === 'PREPARE_FOR_SUBMISSION',
     );
-    if (!stale) throw e;
+    if (!stale) {
+      throw new Error(
+        `${e.message}\nApple solo admite una versión editable/por app: hay otra versión bloqueando el hueco. ` +
+          `Sácala con: node scripts/submit-testflight.mjs --cancel-review [--delete-version <x.y>]`
+      );
+    }
     const patched = await auth('PATCH', `/v1/appStoreVersions/${stale.id}`, {
       data: { type: 'appStoreVersions', id: stale.id, attributes: { versionString: VERSION } },
     });
