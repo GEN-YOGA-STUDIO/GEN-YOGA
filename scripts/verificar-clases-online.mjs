@@ -36,7 +36,7 @@ if (politica[0] && politica[0].qual.includes('tiene_bono_activo')) pass('RLS exi
 else fail('la política RLS no exige bono activo');
 
 console.log('\n--- Clases publicadas ---');
-const clases = await sql("select titulo, youtube_id, activo, disponible_desde, disponible_hasta from public.clases_online where activo order by orden", t);
+const clases = await sql("select titulo, youtube_id, orientacion, activo, disponible_desde, disponible_hasta from public.clases_online where activo order by orden", t);
 if (!clases.length) console.log('  ℹ️ No hay clases dadas de alta todavía (normal hasta que Manu pase el enlace).');
 for (const c of clases) {
   const ahora = Date.now();

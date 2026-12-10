@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="application-version" content="18.11" />
+    <meta name="application-version" content="18.12" />
     <meta name="description"
         content="GEN Yoga en Albacete: clases de yoga, bienestar integral y consultas guiadas por profesionales." />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.11" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.11" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.12" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.12" />
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>GEN Yoga | Studio</title>
@@ -76,11 +76,11 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="preconnect" href="https://jkjifmrrlyncuwpjhxvk.supabase.co" crossorigin />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
-    <script src="i18n.js?v=18.11"></script>
-    <script src="capacitor-bridge.js?v=18.11" defer></script>
+    <script src="i18n.js?v=18.12"></script>
+    <script src="capacitor-bridge.js?v=18.12" defer></script>
     <link rel="preload" as="image" href="img/logo1.webp" fetchpriority="high" />
 
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.11" />
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.12" />
 
     <style>
         @media (max-height: 820px) {
@@ -731,6 +731,290 @@
             max-width: 100%;
         }
 
+        /* ── Clases Online · reproductor de marca GEN (sin UI de YouTube) ── */
+        .gy-player-slot { margin-top: 10px; }
+        .gy-player {
+            border-radius: 18px;
+            overflow: hidden;
+            background: #14100e;
+            color: #fff;
+            box-shadow: 0 12px 30px rgba(20, 16, 14, 0.32);
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .gy-player-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #0b0908;
+            overflow: hidden;
+        }
+        .gy-player--vertical .gy-player-stage {
+            width: min(100%, calc(64vh * 9 / 16));
+            margin: 0 auto;
+            aspect-ratio: 9 / 16;
+        }
+        .gy-player--full {
+            position: fixed;
+            inset: 0;
+            z-index: 12000;
+            border-radius: 0;
+            display: flex;
+            flex-direction: column;
+            background: #000;
+        }
+        .gy-player--full .gy-player-stage {
+            flex: 1 1 auto;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            aspect-ratio: auto;
+        }
+        .gy-player-media,
+        .gy-player-media iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+        .gy-player-media iframe { pointer-events: none; }
+        .gy-player-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 10px 30px;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.94), rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0));
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .gy-player-top > * { pointer-events: auto; }
+        .gy-player-brand {
+            font-size: 9px;
+            letter-spacing: 2.5px;
+            font-weight: 800;
+            color: #d9bd83;
+            white-space: nowrap;
+        }
+        .gy-player-top-title {
+            min-width: 0;
+            flex: 1;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            opacity: 0.8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .gy-player-cover {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 56px 22px 64px;
+            text-align: center;
+            background:
+                radial-gradient(90% 70% at 50% 0%, rgba(215, 181, 109, 0.22), transparent 62%),
+                linear-gradient(160deg, #223f63 0%, #191411 58%, #0d0b0a 100%);
+        }
+        .gy-player-cover.is-hidden { display: none; }
+        .gy-player-cover.is-paused { background: rgba(10, 8, 7, 0.55); }
+        .gy-player-cover.is-paused .gy-player-cover-brand,
+        .gy-player-cover.is-paused h4,
+        .gy-player-cover.is-paused small,
+        .gy-player-cover.is-paused .gy-player-cover-note { display: none; }
+        .gy-player-cover::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(60% 50% at 50% 100%, rgba(78, 52, 46, 0.55), transparent 70%);
+            pointer-events: none;
+        }
+        .gy-player-cover > * { position: relative; z-index: 1; }
+        .gy-player-cover-brand {
+            font-size: 9px;
+            letter-spacing: 4px;
+            font-weight: 800;
+            color: #d9bd83;
+        }
+        .gy-player-cover h4 {
+            margin: 0;
+            font-size: clamp(0.95rem, 3.8vw, 1.15rem);
+            font-weight: 800;
+            line-height: 1.25;
+            max-width: 24ch;
+        }
+        .gy-player-cover small {
+            font-size: 10px;
+            letter-spacing: 0.8px;
+            opacity: 0.62;
+            font-weight: 700;
+        }
+        .gy-player-cover-note {
+            font-size: 8px;
+            letter-spacing: 2.2px;
+            opacity: 0.42;
+            font-weight: 800;
+            text-transform: uppercase;
+            max-width: 30ch;
+            line-height: 1.5;
+        }
+        .gy-player-bigplay {
+            width: 62px;
+            height: 62px;
+            margin-top: 4px;
+            border-radius: 50%;
+            border: 0;
+            display: grid;
+            place-items: center;
+            color: #2a1a13;
+            background: rgba(255, 253, 248, 0.94);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+            cursor: pointer;
+        }
+        .gy-player-bigplay:active { transform: scale(0.94); }
+        .gy-player-controls {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 4;
+            padding: 30px 10px 8px;
+            background: linear-gradient(0deg, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0));
+            transition: opacity 0.25s ease;
+        }
+        /* Mientras se ve la portada, la barra de controles no tapa el botón de play. */
+        .gy-player-cover:not(.is-hidden) ~ .gy-player-controls { opacity: 0; pointer-events: none; }
+        .gy-player-row { display: flex; align-items: center; gap: 8px; }
+        .gy-player-spacer { flex: 1; }
+        .gy-player-btn {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            border: 0;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+        }
+        .gy-player-btn:active { transform: scale(0.92); }
+        .gy-player-time {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            opacity: 0.85;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .gy-player-progress {
+            -webkit-appearance: none;
+            appearance: none;
+            display: block;
+            width: 100%;
+            height: 20px;
+            margin: 0 0 2px;
+            background: transparent;
+            cursor: pointer;
+        }
+        .gy-player-progress::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 99px;
+            background: linear-gradient(to right, #d9bd83 var(--gy-progress, 0%), rgba(255, 255, 255, 0.28) var(--gy-progress, 0%));
+        }
+        .gy-player-progress::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            margin-top: -5px;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid #d9bd83;
+        }
+        .gy-player-progress::-moz-range-track { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.28); }
+        .gy-player-progress::-moz-range-progress { height: 4px; border-radius: 99px; background: #d9bd83; }
+        .gy-player-progress::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid #d9bd83; border-radius: 50%; background: #fff; }
+        .gy-player--idle .gy-player-controls,
+        .gy-player--idle .gy-player-top { opacity: 0; }
+        .gy-player--idle .gy-player-top > *,
+        .gy-player--idle .gy-player-controls * { pointer-events: none; }
+        .gy-player-loader {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            display: grid;
+            place-items: center;
+            pointer-events: none;
+        }
+        .gy-player-loader.is-hidden { display: none; }
+        .gy-spinner {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.22);
+            border-top-color: #fff;
+            animation: gySpin 0.8s linear infinite;
+        }
+        @keyframes gySpin { to { transform: rotate(360deg); } }
+        .gy-player-error {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            text-align: center;
+            background: rgba(10, 8, 7, 0.92);
+        }
+        .gy-player-error.is-hidden { display: none; }
+        .gy-player-error p { font-size: 12px; line-height: 1.45; opacity: 0.8; max-width: 30ch; margin: 0; }
+        .gy-player-error-btn {
+            border: 0;
+            border-radius: 99px;
+            padding: 10px 18px;
+            background: #d9bd83;
+            color: #2a1a13;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            cursor: pointer;
+        }
+        .gy-online-portada {
+            display: flex;
+            align-items: flex-end;
+            background:
+                radial-gradient(120% 90% at 80% 0%, rgba(215, 181, 109, 0.35), transparent 60%),
+                linear-gradient(140deg, #1f3a5f 0%, #14100e 70%);
+        }
+        .gy-online-portada small {
+            display: block;
+            font-size: 9px;
+            letter-spacing: 2.5px;
+            font-weight: 800;
+            opacity: 0.7;
+        }
+        .gy-online-portada b {
+            display: block;
+            font-size: 20px;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+
         .ami-coming {
             background: var(--card);
             border-radius: var(--card-radius);
@@ -1279,7 +1563,7 @@
                             Política de privacidad
                         </a>
                     </div>
-                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.11.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.12.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </div>
@@ -1379,7 +1663,7 @@
                             class="hover:text-sand transition underline decoration-transparent hover:decoration-sand inline-flex items-center py-2 min-h-[44px]"
                             data-i18n="footer_privacy">Política de privacidad</a>
                     </div>
-                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.11.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.12.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </footer>
@@ -2271,7 +2555,7 @@
                     onlineTitle: 'CLASES ONLINE.',
                     onlineSub: 'Clases grabadas por nuestras profesoras para que practiques cuando quieras. Disponibles durante la ausencia de Yanira para quienes tienen un bono activo.',
                     onlineWindowNote: 'Del 7 al 17 de enero, mientras Yanira está de vacaciones.',
-                    onlineListedKicker: 'DISPNIBLES AHORA',
+                    onlineListedKicker: 'DISPONIBLES AHORA',
                     onlineListedTitle: 'Clases publicadas',
                     onlineListedSub: 'Toca una clase para verla aquí mismo, sin salir de la app.',
                     onlineEmptyTitle: 'Todavía no hay clases publicadas',
@@ -2286,6 +2570,19 @@
                     onlineSinBonoDesc: 'Estas clases son para clientes con Bono Inicial, Mensual o Ilimitado en vigor. Si solo tienes cuenta o clases sueltas, contrata un bono para verlas.',
                     onlineGoTarifasBtn: 'Ver bonos y tarifas',
                     onlineMinSuffix: 'min',
+                    onlineVerticalTag: 'Vídeo vertical',
+                    onlinePlayerPlay: 'Reproducir',
+                    onlinePlayerPause: 'Pausar',
+                    onlinePlayerReplay: 'Volver a ver',
+                    onlinePlayerMute: 'Silenciar',
+                    onlinePlayerUnmute: 'Activar sonido',
+                    onlinePlayerFull: 'Pantalla completa',
+                    onlinePlayerExitFull: 'Salir de pantalla completa',
+                    onlinePlayerProgress: 'Progreso de la clase',
+                    onlinePlayerError: 'No se pudo reproducir la clase. Comprueba tu conexión y vuelve a intentarlo.',
+                    onlinePlayerRetry: 'Reintentar',
+                    onlinePlayerBrand: 'Clase grabada · solo para alumnado de GEN Yoga',
+                    onlinePlayerVertical: 'Formato vertical',
 
                     // 4b. FARMACIA Q19 (página propia)
                     farmaciaKicker: 'ECOSISTEMA DE SALUD · A UNOS PASOS',
@@ -2621,6 +2918,19 @@
                     onlineSinBonoDesc: 'These classes are for clients with an active Starter, Monthly or Unlimited pass. If you only have an account or single classes, get a pass to watch them.',
                     onlineGoTarifasBtn: 'See passes and prices',
                     onlineMinSuffix: 'min',
+                    onlineVerticalTag: 'Vertical video',
+                    onlinePlayerPlay: 'Play',
+                    onlinePlayerPause: 'Pause',
+                    onlinePlayerReplay: 'Watch again',
+                    onlinePlayerMute: 'Mute',
+                    onlinePlayerUnmute: 'Unmute',
+                    onlinePlayerFull: 'Full screen',
+                    onlinePlayerExitFull: 'Exit full screen',
+                    onlinePlayerProgress: 'Class progress',
+                    onlinePlayerError: 'The class could not be played. Check your connection and try again.',
+                    onlinePlayerRetry: 'Try again',
+                    onlinePlayerBrand: 'Recorded class · for GEN Yoga students only',
+                    onlinePlayerVertical: 'Vertical format',
 
                     // 4b. FARMACIA Q19 (own page)
                     farmaciaKicker: 'HEALTH ECOSYSTEM · A FEW STEPS AWAY',
@@ -3107,7 +3417,7 @@
             function renderNativeSupportBlockHtml() {
                 const diag = (window.gyTelemetry && typeof window.gyTelemetry.getDiagnostics === 'function')
                     ? window.gyTelemetry.getDiagnostics()
-                    : { label: 'v18.11 (build 289) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
+                    : { label: 'v18.12 (build 289) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
                 return `
                     <div id="native-support-card" style="margin-top:22px;padding:12px 14px;border-radius:16px;background:rgba(78,52,46,0.045);border:1px solid rgba(78,52,46,0.1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
                         <div style="min-width:0">
@@ -3316,6 +3626,7 @@
 
             window.nativeGo = function(tab) {
                 try { window.gyHaptic && window.gyHaptic('selection'); } catch (_) {}
+                try { window.__cerrarReproductoresOnline && window.__cerrarReproductoresOnline(); } catch (_) {}
                 currentTab = tab;
                 window.currentTab = tab;
                 if (nativeTabHistory[nativeTabHistory.length - 1] !== tab) {
@@ -4921,10 +5232,11 @@
 
             function escapeHtmlNat(text) {
                 return String(text == null ? '' : text)
-                    .replace(/&/g, '&')
-                    .replace(/</g, '<')
-                    .replace(/>/g, '>')
-                    .replace(/"/g, '"');
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
             }
 
             // FARMACIA Q19: estado del contenido editorial
@@ -4982,9 +5294,31 @@
                 if (m1) return m1[1];
                 const m2 = texto.match(/[?&]v=([\w-]{8,})/);
                 if (m2) return m2[1];
-                const m3 = texto.match(/youtube\.com\/(?:embed|v|shorts)\/([\w-]{8,})/);
+                const m3 = texto.match(/youtube(?:-nocookie)?\.com\/(?:embed|v|shorts|live)\/([\w-]{8,})/);
                 if (m3) return m3[1];
                 return texto.slice(0, 64);
+            }
+
+            // El ID del vídeo viaja ofuscado al marcado: la app nunca escribe el
+            // enlace ni el ID de YouTube en claro en la pantalla del alumno.
+            const GY_ONLINE_CLAVE = 'gen-yoga-clases-online';
+            function gyCodificarVideo(id) {
+                const texto = String(id || '');
+                let crudo = '';
+                for (let i = 0; i < texto.length; i++) {
+                    crudo += String.fromCharCode(texto.charCodeAt(i) ^ GY_ONLINE_CLAVE.charCodeAt(i % GY_ONLINE_CLAVE.length));
+                }
+                try { return btoa(crudo); } catch (_) { return ''; }
+            }
+            function gyDecodificarVideo(codificado) {
+                try {
+                    const crudo = atob(String(codificado || ''));
+                    let texto = '';
+                    for (let i = 0; i < crudo.length; i++) {
+                        texto += String.fromCharCode(crudo.charCodeAt(i) ^ GY_ONLINE_CLAVE.charCodeAt(i % GY_ONLINE_CLAVE.length));
+                    }
+                    return texto;
+                } catch (_) { return ''; }
             }
 
             async function cargarClasesOnline(forzar = false) {
@@ -4996,7 +5330,7 @@
                 try {
                     const { data, error } = await nativeSupa
                         .from('clases_online')
-                        .select('id, titulo, descripcion, origen, youtube_id, storage_path, imagen_url, profesor_nombre, fecha_clase, duracion_minutos, orden, created_at')
+                        .select('id, titulo, descripcion, origen, youtube_id, storage_path, imagen_url, profesor_nombre, fecha_clase, duracion_minutos, orientacion, orden, created_at')
                         .eq('activo', true)
                         .order('fecha_clase', { ascending: false })
                         .order('orden', { ascending: false })
@@ -5078,8 +5412,11 @@
                     `;
                 } else {
                     listaHtml = clases.map(c => {
+                        const claseId = String(c.id);
                         const idVideo = c.origen === 'storage' ? '' : youtubeIdDesdeUrl(c.youtube_id || c.storage_path || '');
-                        const thumb = c.imagen_url || (idVideo ? `https://i.ytimg.com/vi/${idVideo}/hqdefault.jpg` : '');
+                        const vertical = c.orientacion === 'vertical';
+                        // Nunca usamos miniaturas de YouTube: su URL contiene el ID del vídeo.
+                        const portada = (c.imagen_url && !/ytimg\.com|(?:^|\.)youtube\.com/i.test(c.imagen_url)) ? c.imagen_url : '';
                         const fecha = c.fecha_clase
                             ? new Date(c.fecha_clase).toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' })
                             : '';
@@ -5087,23 +5424,23 @@
                         const meta = [fecha, dur, c.profesor_nombre].filter(Boolean).join(' · ');
                         return `
                         <div class="ami-price" style="padding:0;overflow:hidden">
-                            ${thumb ? `<div class="ami-foto" style="min-height:120px;border-radius:0;background:url('${escapeHtmlNat(thumb)}') center/cover no-repeat,#1f3a5f"></div>` : ''}
+                            ${portada
+                                ? `<div class="ami-foto" style="min-height:120px;border-radius:0;background:url('${escapeHtmlNat(portada)}') center/cover no-repeat,#1f3a5f"></div>`
+                                : `<div class="ami-foto gy-online-portada" style="min-height:${vertical ? '180px' : '120px'};border-radius:0"><div><small>CLASE GRABADA${vertical ? ' · VERTICAL' : ''}</small><b>GEN YOGA</b></div></div>`}
                             <div style="padding:12px 14px 14px">
                                 <div class="top" style="margin-bottom:6px"><span>${escapeHtmlNat(meta || nTr('onlineListedKicker'))}</span></div>
                                 <h3>${escapeHtmlNat(c.titulo || '')}</h3>
                                 ${c.descripcion ? `<p>${escapeHtmlNat(c.descripcion)}</p>` : ''}
                                 <div class="foot">
-                                    <span>&nbsp;</span>
-                                    <button type="button" class="ami-bookbtn" style="background:#1f3a5f" onclick="abrirReproductorOnline('${escapeHtmlNat(String(c.id))}')">▶ ${nTr('onlineWatchBtn')}</button>
+                                    <span>${vertical ? nTr('onlineVerticalTag') : '&nbsp;'}</span>
+                                    <button type="button" class="ami-bookbtn" style="background:#1f3a5f" onclick="abrirReproductorOnline('${escapeHtmlNat(claseId)}')">▶ ${nTr('onlineWatchBtn')}</button>
                                 </div>
-                                <div id="online-player-${escapeHtmlNat(String(c.id))}" class="hidden" style="margin-top:10px">
-                                    ${idVideo
-                                        ? `<div style="position:relative;padding-bottom:56.25%;border-radius:14px;overflow:hidden;background:#000">
-                                               <iframe src="https://www.youtube-nocookie.com/embed/${idVideo}?playsinline=1&rel=0&modestbranding=1" title="${escapeHtmlNat(c.titulo || '')}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture" allowfullscreen loading="lazy"></iframe>
-                                           </div>`
-                                        : `<p class="text-xs text-cocoa/60 italic">${nTr('onlineError')}</p>`}
-                                    <button type="button" class="a-link" style="margin-top:6px" onclick="cerrarReproductorOnline('${escapeHtmlNat(String(c.id))}')">${nTr('onlineHideBtn')}</button>
-                                </div>
+                                <div id="online-player-${escapeHtmlNat(claseId)}" class="gy-player-slot hidden"
+                                    data-clase="${escapeHtmlNat(claseId)}"
+                                    data-titulo="${escapeHtmlNat(c.titulo || '')}"
+                                    data-profe="${escapeHtmlNat(c.profesor_nombre || '')}"
+                                    data-video="${escapeHtmlNat(gyCodificarVideo(idVideo))}"
+                                    data-orientacion="${vertical ? 'vertical' : 'horizontal'}"></div>
                             </div>
                         </div>`;
                     }).join('');
@@ -5124,21 +5461,488 @@
                 `;
             }
 
-            // Reproductor inline: no saca al usuario de la app
-            window.abrirReproductorOnline = function(claseId) {
+            // ── Reproductor de clases · interfaz GEN, sin UI de YouTube ────
+            // El vídeo se sirve desde YouTube, pero el alumno nunca ve el enlace
+            // ni el ID, y no puede abrirlo en YouTube desde el reproductor.
+            const gyOnlinePlayers = new Map();
+
+            function gyIcono(nombre) {
+                const iconos = {
+                    play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z"/></svg>',
+                    pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="3.5" height="14" rx="1.2"/></svg>',
+                    volume: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+                    mute: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/></svg>',
+                    expand: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+                    compress: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3a2 2 0 0 0 2-2V3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>',
+                    replay: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'
+                };
+                return iconos[nombre] || '';
+            }
+
+            function gySegundos(valor) {
+                const total = Math.max(0, Math.floor(Number(valor) || 0));
+                const m = Math.floor(total / 60);
+                const s = total % 60;
+                return `${m}:${String(s).padStart(2, '0')}`;
+            }
+
+            function gyEstadoOnline(claseId) {
+                return gyOnlinePlayers.get(String(claseId)) || null;
+            }
+
+            let gyYoutubeApiPromise = null;
+
+            // Carga el IFrame API oficial una sola vez (necesario para poder
+            // controlar el vídeo y recibir su estado sin enseñar su interfaz).
+            function gyCargarYoutubeApi() {
+                if (typeof window === 'undefined') return Promise.reject(new Error('sin ventana'));
+                if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+                if (gyYoutubeApiPromise) return gyYoutubeApiPromise;
+                gyYoutubeApiPromise = new Promise(function (resolve, reject) {
+                    try {
+                        window.onYouTubeIframeAPIReady = function () { resolve(window.YT); };
+                        const script = document.createElement('script');
+                        script.src = 'https://www.youtube.com/iframe_api';
+                        script.async = true;
+                        script.onerror = function () {
+                            gyYoutubeApiPromise = null;
+                            reject(new Error('No se pudo cargar el reproductor'));
+                        };
+                        document.head.appendChild(script);
+                    } catch (e) {
+                        gyYoutubeApiPromise = null;
+                        reject(e);
+                    }
+                });
+                return gyYoutubeApiPromise;
+            }
+
+            function gyCmdOnline(estado, func, args) {
+                const yt = estado && estado.yt;
+                if (!yt || typeof yt[func] !== 'function') return;
+                try { yt[func].apply(yt, args || []); } catch (_) {}
+            }
+
+            function gyIniciarProgresoOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado || estado.timerProgreso) return;
+                estado.timerProgreso = setInterval(function () {
+                    const st = gyEstadoOnline(claseId);
+                    if (!st || !st.yt) return;
+                    try {
+                        const dur = st.yt.getDuration ? st.yt.getDuration() : 0;
+                        const act = st.yt.getCurrentTime ? st.yt.getCurrentTime() : 0;
+                        if (dur) st.duracion = dur;
+                        st.tiempo = act;
+                        gyPintarControlesOnline(claseId);
+                    } catch (_) {}
+                }, 500);
+            }
+
+            function gyAplicarEstadoOnline(claseId, playerState) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                estado.estadoYt = playerState;
+                if (playerState === 1) {
+                    estado.reproduciendo = true;
+                    estado.terminado = false;
+                    clearTimeout(estado.timerError);
+                    gyOcultarPortadaOnline(claseId);
+                    gyMostrarCargandoOnline(claseId, false);
+                    gyOcultarErrorOnline(claseId);
+                    gyProgramarOcultarControlesOnline(claseId);
+                } else if (playerState === 2) {
+                    estado.reproduciendo = false;
+                    gyMostrarPortadaOnline(claseId, 'pausa');
+                    gyMostrarControlesOnline(claseId);
+                } else if (playerState === 3) {
+                    gyMostrarCargandoOnline(claseId, true);
+                } else if (playerState === 0) {
+                    estado.reproduciendo = false;
+                    estado.terminado = true;
+                    gyMostrarPortadaOnline(claseId, 'fin');
+                    gyMostrarControlesOnline(claseId);
+                }
+                gyPintarControlesOnline(claseId);
+            }
+
+            function gyMostrarCargandoOnline(claseId, mostrar) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const cargando = cont && cont.querySelector('[data-loader]');
+                if (cargando) cargando.classList.toggle('is-hidden', !mostrar);
+            }
+
+            function gyMostrarErrorOnline(claseId) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const error = cont && cont.querySelector('[data-error]');
+                if (error) error.classList.remove('is-hidden');
+            }
+
+            function gyOcultarErrorOnline(claseId) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const error = cont && cont.querySelector('[data-error]');
+                if (error) error.classList.add('is-hidden');
+            }
+
+            function gyMostrarPortadaOnline(claseId, modo) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const portada = cont && cont.querySelector('[data-cover]');
+                if (!portada) return;
+                portada.classList.remove('is-hidden');
+                portada.classList.toggle('is-paused', modo === 'pausa');
+                const boton = portada.querySelector('[data-accion="play"]');
+                if (boton) {
+                    boton.innerHTML = gyIcono(modo === 'fin' ? 'replay' : 'play');
+                    boton.setAttribute('aria-label', modo === 'fin' ? nTr('onlinePlayerReplay') : nTr('onlinePlayerPlay'));
+                }
+                gyMostrarCargandoOnline(claseId, false);
+            }
+
+            function gyOcultarPortadaOnline(claseId) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const portada = cont && cont.querySelector('[data-cover]');
+                if (portada) {
+                    portada.classList.add('is-hidden');
+                    portada.classList.remove('is-paused');
+                }
+            }
+
+            function gyPintarControlesOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                const cont = document.getElementById('online-player-' + claseId);
+                if (!estado || !cont) return;
+                const btnToggle = cont.querySelector('[data-accion="toggle"]');
+                if (btnToggle) {
+                    btnToggle.innerHTML = estado.reproduciendo ? gyIcono('pause') : gyIcono('play');
+                    btnToggle.setAttribute('aria-label', estado.reproduciendo ? nTr('onlinePlayerPause') : nTr('onlinePlayerPlay'));
+                }
+                const btnMute = cont.querySelector('[data-accion="mute"]');
+                if (btnMute) {
+                    btnMute.innerHTML = estado.silenciado ? gyIcono('mute') : gyIcono('volume');
+                    btnMute.setAttribute('aria-label', estado.silenciado ? nTr('onlinePlayerUnmute') : nTr('onlinePlayerMute'));
+                }
+                const tiempo = cont.querySelector('[data-time]');
+                if (tiempo) tiempo.textContent = `${gySegundos(estado.tiempo)} / ${gySegundos(estado.duracion)}`;
+                const progreso = cont.querySelector('[data-progress]');
+                if (progreso) {
+                    const pct = estado.duracion > 0 ? Math.min(100, (estado.tiempo / estado.duracion) * 100) : 0;
+                    progreso.value = String(pct);
+                    progreso.style.setProperty('--gy-progress', pct.toFixed(2) + '%');
+                }
+                const btnFull = cont.querySelector('.gy-player-full-btn');
+                if (btnFull) {
+                    const jugador = cont.querySelector('.gy-player');
+                    const lleno = !!(jugador && jugador.classList.contains('gy-player--full'));
+                    btnFull.innerHTML = gyIcono(lleno ? 'compress' : 'expand');
+                    btnFull.setAttribute('aria-label', lleno ? nTr('onlinePlayerExitFull') : nTr('onlinePlayerFull'));
+                }
+            }
+
+            function gyProgramarOcultarControlesOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                clearTimeout(estado.timerControles);
+                estado.timerControles = setTimeout(function () {
+                    const cont = document.getElementById('online-player-' + claseId);
+                    const jugador = cont && cont.querySelector('.gy-player');
+                    if (jugador && estado.reproduciendo) jugador.classList.add('gy-player--idle');
+                }, 3200);
+            }
+
+            function gyMostrarControlesOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                const cont = document.getElementById('online-player-' + claseId);
+                const jugador = cont && cont.querySelector('.gy-player');
+                if (jugador) jugador.classList.remove('gy-player--idle');
+                if (estado) clearTimeout(estado.timerControles);
+            }
+
+            function gyCrearIframeOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                const cont = document.getElementById('online-player-' + claseId);
+                const media = cont && cont.querySelector('.gy-player-media');
+                if (!estado || !media || estado.creando) return;
+                const videoId = gyDecodificarVideo(estado.codificado);
+                if (!videoId) { gyMostrarErrorOnline(claseId); return; }
+                estado.creando = true;
+                gyCargarYoutubeApi().then(function (YT) {
+                    if (!gyEstadoOnline(claseId) || estado.yt) return;
+                    media.innerHTML = '';
+                    const montaje = document.createElement('div');
+                    media.appendChild(montaje);
+                    estado.yt = new YT.Player(montaje, {
+                        videoId: videoId,
+                        // Dominio «nocookie»: no se leen cookies de YouTube.
+                        host: 'https://www.youtube-nocookie.com',
+                        playerVars: {
+                            playsinline: 1,
+                            rel: 0,
+                            modestbranding: 1,
+                            iv_load_policy: 3,
+                            disablekb: 1,
+                            fs: 0,
+                            controls: 0,
+                            autoplay: 1,
+                            origin: (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) ? location.origin : undefined
+                        },
+                        events: {
+                            onReady: function (evento) {
+                                estado.listo = true;
+                                try {
+                                    estado.iframe = evento.target.getIframe();
+                                    estado.iframe.setAttribute('title', estado.titulo || 'GEN YOGA');
+                                    estado.iframe.setAttribute('tabindex', '-1');
+                                } catch (_) {}
+                                evento.target.playVideo();
+                                gyIniciarProgresoOnline(claseId);
+                            },
+                            onStateChange: function (evento) {
+                                gyAplicarEstadoOnline(claseId, Number(evento.data));
+                            },
+                            onError: function () {
+                                gyMostrarCargandoOnline(claseId, false);
+                                gyMostrarErrorOnline(claseId);
+                            }
+                        }
+                    });
+                }).catch(function () {
+                    gyMostrarCargandoOnline(claseId, false);
+                    gyMostrarErrorOnline(claseId);
+                }).finally(function () {
+                    estado.creando = false;
+                });
+            }
+
+            function gyReproducirOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                if (estado.terminado) {
+                    gyCmdOnline(estado, 'seekTo', [0, true]);
+                    estado.terminado = false;
+                }
+                gyOcultarPortadaOnline(claseId);
+                gyOcultarErrorOnline(claseId);
+                gyMostrarCargandoOnline(claseId, true);
+                if (estado.yt) {
+                    gyCmdOnline(estado, 'playVideo');
+                } else {
+                    gyCrearIframeOnline(claseId);
+                }
+                clearTimeout(estado.timerError);
+                estado.timerError = setTimeout(function () {
+                    if (estado.estadoYt !== 1 && estado.estadoYt !== 2 && estado.estadoYt !== 3) {
+                        gyMostrarCargandoOnline(claseId, false);
+                        gyMostrarErrorOnline(claseId);
+                    }
+                }, 15000);
+            }
+
+            function gyReintentarOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                gyOcultarErrorOnline(claseId);
+                clearInterval(estado.timerProgreso);
+                estado.timerProgreso = null;
+                if (estado.yt) {
+                    gyCmdOnline(estado, 'stopVideo');
+                    try { estado.yt.destroy(); } catch (_) {}
+                    estado.yt = null;
+                }
+                estado.iframe = null;
+                estado.estadoYt = -1;
+                estado.duracion = 0;
+                estado.tiempo = 0;
+                gyReproducirOnline(claseId);
+            }
+
+            function gyAlternarPantallaOnline(claseId) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const jugador = cont && cont.querySelector('.gy-player');
+                if (!jugador) return;
+                const lleno = jugador.classList.toggle('gy-player--full');
+                document.body.style.overflow = lleno ? 'hidden' : '';
+                gyPintarControlesOnline(claseId);
+                gyMostrarControlesOnline(claseId);
+                if (lleno) gyProgramarOcultarControlesOnline(claseId);
+            }
+
+            function gyAccionOnline(claseId, accion) {
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                if (accion === 'close') { window.cerrarReproductorOnline(claseId); return; }
+                if (accion === 'full') { gyAlternarPantallaOnline(claseId); return; }
+                if (accion === 'retry') { gyReintentarOnline(claseId); return; }
+                if (accion === 'play') { gyReproducirOnline(claseId); return; }
+                if (accion === 'mute') {
+                    estado.silenciado = !estado.silenciado;
+                    gyCmdOnline(estado, estado.silenciado ? 'mute' : 'unMute');
+                    gyPintarControlesOnline(claseId);
+                    return;
+                }
+                if (accion === 'toggle') {
+                    if (!estado.yt) { gyReproducirOnline(claseId); return; }
+                    if (estado.reproduciendo) {
+                        gyCmdOnline(estado, 'pauseVideo');
+                        estado.reproduciendo = false;
+                    } else {
+                        if (estado.terminado) {
+                            gyCmdOnline(estado, 'seekTo', [0, true]);
+                            estado.terminado = false;
+                            gyOcultarPortadaOnline(claseId);
+                        }
+                        gyCmdOnline(estado, 'playVideo');
+                        estado.reproduciendo = true;
+                    }
+                    gyMostrarControlesOnline(claseId);
+                    gyProgramarOcultarControlesOnline(claseId);
+                    gyPintarControlesOnline(claseId);
+                }
+            }
+
+            function gyMontarOnline(cont) {
+                const claseId = String(cont.dataset.clase || '');
+                if (!claseId) return;
+                if (gyOnlinePlayers.has(claseId)) {
+                    const previo = gyOnlinePlayers.get(claseId);
+                    // Si la pantalla se volvió a pintar, el estado anterior ya no
+                    // está en el documento: se limpia para poder montarlo de nuevo.
+                    if (previo && previo.iframe && document.body.contains(previo.iframe)) return;
+                    window.cerrarReproductorOnline(claseId);
+                }
+                const vertical = cont.dataset.orientacion === 'vertical';
+                const titulo = cont.dataset.titulo || '';
+                const profe = cont.dataset.profe || '';
+                const estado = {
+                    claseId: claseId,
+                    titulo: titulo,
+                    profe: profe,
+                    codificado: cont.dataset.video || '',
+                    vertical: vertical,
+                    iframe: null,
+                    yt: null,
+                    creando: false,
+                    timerProgreso: null,
+                    reproduciendo: false,
+                    silenciado: false,
+                    duracion: 0,
+                    tiempo: 0,
+                    estadoYt: -1,
+                    listo: false,
+                    terminado: false,
+                    timerError: null,
+                    timerControles: null
+                };
+                gyOnlinePlayers.set(claseId, estado);
+                cont.innerHTML = `
+                    <div class="gy-player ${vertical ? 'gy-player--vertical' : ''}" data-clase="${escapeHtmlNat(claseId)}">
+                        <div class="gy-player-stage">
+                            <div class="gy-player-media"></div>
+                            <div class="gy-player-top">
+                                <span class="gy-player-brand">GEN YOGA</span>
+                                <span class="gy-player-top-title">${escapeHtmlNat(titulo)}</span>
+                                <button type="button" class="gy-player-btn gy-player-full-btn" data-accion="full" aria-label="${escapeHtmlNat(nTr('onlinePlayerFull'))}">${gyIcono('expand')}</button>
+                            </div>
+                            <div class="gy-player-cover" data-cover data-accion="play">
+                                <span class="gy-player-cover-brand">GEN YOGA</span>
+                                <h4>${escapeHtmlNat(titulo)}</h4>
+                                <small>${escapeHtmlNat([profe, vertical ? nTr('onlinePlayerVertical') : ''].filter(Boolean).join(' · '))}</small>
+                                <button type="button" class="gy-player-bigplay" data-accion="play" aria-label="${escapeHtmlNat(nTr('onlinePlayerPlay'))}">${gyIcono('play')}</button>
+                                <span class="gy-player-cover-note">${nTr('onlinePlayerBrand')}</span>
+                            </div>
+                            <div class="gy-player-loader is-hidden" data-loader><span class="gy-spinner"></span></div>
+                            <div class="gy-player-error is-hidden" data-error>
+                                <p>${nTr('onlinePlayerError')}</p>
+                                <button type="button" class="gy-player-error-btn" data-accion="retry">${nTr('onlinePlayerRetry')}</button>
+                            </div>
+                            <div class="gy-player-controls">
+                                <input type="range" class="gy-player-progress" data-progress min="0" max="100" step="0.1" value="0" aria-label="${escapeHtmlNat(nTr('onlinePlayerProgress'))}">
+                                <div class="gy-player-row">
+                                    <button type="button" class="gy-player-btn" data-accion="toggle" aria-label="${escapeHtmlNat(nTr('onlinePlayerPlay'))}">${gyIcono('play')}</button>
+                                    <span class="gy-player-time" data-time>0:00 / 0:00</span>
+                                    <span class="gy-player-spacer"></span>
+                                    <button type="button" class="gy-player-btn" data-accion="mute" aria-label="${escapeHtmlNat(nTr('onlinePlayerMute'))}">${gyIcono('volume')}</button>
+                                    <button type="button" class="gy-player-btn" data-accion="full" aria-label="${escapeHtmlNat(nTr('onlinePlayerFull'))}">${gyIcono('expand')}</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="a-link" style="margin-top:8px" data-accion="close">${nTr('onlineHideBtn')}</button>
+                `;
+                cont.oncontextmenu = function () { return false; };
+                cont.addEventListener('click', function (evento) {
+                    const boton = evento.target && evento.target.closest ? evento.target.closest('[data-accion]') : null;
+                    if (boton && cont.contains(boton)) {
+                        gyAccionOnline(claseId, boton.dataset.accion);
+                        return;
+                    }
+                    if (evento.target && evento.target.closest && evento.target.closest('.gy-player-controls')) return;
+                    const jugador = cont.querySelector('.gy-player');
+                    if (!jugador) return;
+                    if (jugador.classList.contains('gy-player--idle')) {
+                        gyMostrarControlesOnline(claseId);
+                        gyProgramarOcultarControlesOnline(claseId);
+                    } else if (estado.reproduciendo) {
+                        jugador.classList.add('gy-player--idle');
+                    }
+                });
+                const progreso = cont.querySelector('[data-progress]');
+                if (progreso) progreso.addEventListener('input', function () {
+                    const st = gyEstadoOnline(claseId);
+                    if (!st || !st.duracion) return;
+                    const seg = (Number(progreso.value) / 100) * st.duracion;
+                    gyCmdOnline(st, 'seekTo', [seg, true]);
+                    st.tiempo = seg;
+                    gyPintarControlesOnline(claseId);
+                });
+            }
+
+            window.abrirReproductorOnline = function (claseId) {
+                claseId = String(claseId || '');
                 const cont = document.getElementById('online-player-' + claseId);
                 if (!cont) return;
                 const abierto = !cont.classList.contains('hidden');
-                document.querySelectorAll('[id^="online-player-"]').forEach(el => el.classList.add('hidden'));
-                if (!abierto) {
-                    cont.classList.remove('hidden');
-                    try { window.gyHaptic && window.gyHaptic('selection'); } catch (_) {}
-                    cont.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.querySelectorAll('.gy-player-slot').forEach(function (otro) {
+                    if (otro !== cont) window.cerrarReproductorOnline(otro.dataset.clase);
+                });
+                if (abierto) { window.cerrarReproductorOnline(claseId); return; }
+                cont.classList.remove('hidden');
+                gyMontarOnline(cont);
+                try { window.gyHaptic && window.gyHaptic('selection'); } catch (_) {}
+                setTimeout(function () {
+                    try { cont.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+                }, 60);
+            };
+
+            window.cerrarReproductorOnline = function (claseId) {
+                claseId = String(claseId || '');
+                const estado = gyEstadoOnline(claseId);
+                const cont = document.getElementById('online-player-' + claseId);
+                if (estado) {
+                    clearTimeout(estado.timerError);
+                    clearTimeout(estado.timerControles);
+                    clearInterval(estado.timerProgreso);
+                    if (estado.yt) {
+                        gyCmdOnline(estado, 'stopVideo');
+                        try { estado.yt.destroy(); } catch (_) {}
+                    } else if (estado.iframe) {
+                        try { estado.iframe.src = 'about:blank'; } catch (_) {}
+                        try { estado.iframe.remove(); } catch (_) {}
+                    }
+                    gyOnlinePlayers.delete(claseId);
+                }
+                if (cont) {
+                    const jugador = cont.querySelector('.gy-player');
+                    if (jugador && jugador.classList.contains('gy-player--full')) document.body.style.overflow = '';
+                    cont.classList.add('hidden');
+                    cont.innerHTML = '';
                 }
             };
-            window.cerrarReproductorOnline = function(claseId) {
-                const cont = document.getElementById('online-player-' + claseId);
-                if (cont) cont.classList.add('hidden');
+
+            // Se llama al cambiar de pestaña: ningún vídeo sigue sonando fuera de su pantalla.
+            window.__cerrarReproductoresOnline = function () {
+                Array.from(gyOnlinePlayers.keys()).forEach(function (claseId) {
+                    window.cerrarReproductorOnline(claseId);
+                });
             };
 
             // PANTALLA DE FARMACIA Q19 (página interna de la app, contenido editable)
@@ -6345,7 +7149,7 @@
         })();
 
     </script>
-    <script src="version-badge.js?v=18.11" defer></script>
+    <script src="version-badge.js?v=18.12" defer></script>
 </body>
 
 </html>

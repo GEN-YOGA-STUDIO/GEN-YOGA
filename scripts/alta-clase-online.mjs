@@ -8,9 +8,10 @@
  *
  * Opciones:
  *   --titulo, --descripcion, --fecha, --duracion, --profesora,
- *   --desde, --hasta, --dry-run
+ *   --desde, --hasta, --vertical, --dry-run
  *
- * Por defecto: profesora Yanira y ventana 7–17 enero de 2027 (ausencia).
+ * Por defecto: profesora Yanira, vídeo horizontal y ventana 7–17 enero de 2027
+ * (ausencia). Con --vertical el reproductor de la app lo muestra en 9:16.
  * El título se toma del propio vídeo (oEmbed) si no se indica.
  * Avisa si el vídeo parece privado: los vídeos "Privado" NO funcionan en la app.
  */
@@ -23,8 +24,14 @@ const opts = {};
 const urls = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--dry-run') { flags.add(a); continue; }
-  if (a.startsWith('--')) { opts[a.slice(2)] = args[++i]; continue; }
+  if (a === '--dry-run' || a === '--vertical') { flags.add(a); continue; }
+  if (a.startsWith('--')) {
+    const siguiente = args[i + 1];
+    // Un flag nunca se consume como valor de otra opción (--vertical --dry-run).
+    if (siguiente === undefined || siguiente.startsWith('--')) { opts[a.slice(2)] = true; continue; }
+    opts[a.slice(2)] = args[++i];
+    continue;
+  }
   if (a.startsWith('-')) { flags.add(a); continue; }
   urls.push(a);
 }
@@ -37,6 +44,7 @@ const PROJECT = 'jkjifmrrlyncuwpjhxvk';
 const DESDE = opts.desde || '2027-01-07T00:00:00+01:00';
 const HASTA = opts.hasta || '2027-01-17T23:59:59+01:00';
 const PROFESORA = opts.profesora || 'Yanira';
+const ORIENTACION = (flags.has('--vertical') || opts.orientacion === 'vertical') ? 'vertical' : 'horizontal';
 
 function accessToken() {
   if (process.env.SUPABASE_ACCESS_TOKEN) return process.env.SUPABASE_ACCESS_TOKEN;
@@ -114,18 +122,18 @@ for (let i = 0; i < urls.length; i++) {
   const orden = 100 - i;
 
   console.log(`\n▶ ${urls[i]}`);
-  console.log(`  ID: ${id} · Título: ${titulo} · Profesora: ${PROFESORA}`);
+  console.log(`  ID: ${id} · Título: ${titulo} · Profesora: ${PROFESORA} · Formato: ${ORIENTACION}`);
   console.log(`  Ventana: ${DESDE} → ${HASTA}`);
 
   const insert = `
     insert into public.clases_online
       (titulo, descripcion, origen, youtube_id, profesor_nombre, fecha_clase, duracion_minutos,
-       disponible_desde, disponible_hasta, activo, orden, autor_id)
+       orientacion, disponible_desde, disponible_hasta, activo, orden, autor_id)
     values
       (${lit(titulo)}, ${lit(descripcion)}, 'youtube', ${lit(id)}, ${lit(PROFESORA)},
        ${lit(fecha)}, ${duracion && Number.isFinite(duracion) ? duracion : 'null'},
-       ${lit(DESDE)}, ${lit(HASTA)}, true, ${orden}, null)
-    returning id, titulo, youtube_id, disponible_desde, disponible_hasta;
+       ${lit(ORIENTACION)}, ${lit(DESDE)}, ${lit(HASTA)}, true, ${orden}, null)
+    returning id, titulo, youtube_id, orientacion, disponible_desde, disponible_hasta;
   `;
   if (flags.has('--dry-run')) {
     console.log('  (dry-run) SQL generado:', insert.trim().replace(/\s+/g, ' ').slice(0, 220));
@@ -143,9 +151,9 @@ for (let i = 0; i < urls.length; i++) {
 
 if (!flags.has('--dry-run')) {
   try {
-    const activas = await sql("select titulo, youtube_id, disponible_desde, disponible_hasta from public.clases_online where activo order by orden asc", token);
+    const activas = await sql("select titulo, youtube_id, orientacion, disponible_desde, disponible_hasta from public.clases_online where activo order by orden asc", token);
     console.log(`\n📋 Clases Online activas ahora: ${activas.length}`);
-    activas.forEach((c) => console.log(`   · ${c.titulo} (${c.youtube_id}) ${c.disponible_desde} → ${c.disponible_hasta}`));
+    activas.forEach((c) => console.log(`   · ${c.titulo} (${c.youtube_id}, ${c.orientacion}) ${c.disponible_desde} → ${c.disponible_hasta}`));
   } catch { /* el resumen es informativo */ }
 }
 

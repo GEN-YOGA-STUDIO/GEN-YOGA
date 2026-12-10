@@ -26,13 +26,25 @@ for (const [nombre, texto] of [
   ['solo con bono activo', 'Disponibles durante la ausencia de Yanira para quienes tienen un bono activo.'],
   ['comprobación del bono desde el servidor', "rpc('puede_ver_clases_online')"],
   ['aviso si no tiene bono', 'onlineSinBonoTitle'],
-  ['reproductor dentro de la app', 'youtube-nocookie.com/embed/'],
+  ['reproductor dentro de la app', 'youtube-nocookie.com'],
+  ['reproductor oficial controlado por la app', 'new YT.Player'],
+  ['API de YouTube bajo demanda', 'iframe_api'],
   ['ocultar reproductor', 'cerrarReproductorOnline'],
-  ['ventana 7-17 enero', 'Del 7 al 17 de enero']
+  ['ventana 7-17 enero', 'Del 7 al 17 de enero'],
+  ['controles propios (sin barra de YouTube)', 'controls: 0'],
+  ['sin recomendaciones de YouTube', 'rel: 0'],
+  ['sin anotaciones de YouTube', 'iv_load_policy: 3'],
+  ['ID ofuscado en el marcado', 'gyCodificarVideo'],
+  ['ID decodificado solo en memoria', 'gyDecodificarVideo'],
+  ['formato vertical 9:16', 'gy-player--vertical']
 ]) {
   if (indexHtml.includes(texto)) pass(nombre);
   else fail(`falta ${nombre} en la app`);
 }
+if (!indexHtml.includes('i.ytimg.com/vi/')) pass('sin miniaturas de YouTube (su URL filtra el ID)');
+else fail('se sigue usando la miniatura de YouTube, que contiene el ID del vídeo');
+if (!indexHtml.includes('youtube.com/embed/')) pass('sin iframe embed con el ID en claro');
+else fail('queda un iframe embed de YouTube con el ID en claro');
 
 console.log('\n--- 2. Panel de administración (profile.html) ---');
 for (const [nombre, texto] of [
@@ -41,7 +53,9 @@ for (const [nombre, texto] of [
   ['modal de alta/edición', 'abrirModalClaseOnline'],
   ['extraer ID de YouTube', 'youtubeIdDesdeUrlAdmin'],
   ['validación de enlace', 'El enlace o ID de YouTube no parece valido'],
-  ['ventana de fechas', 'Se muestra desde']
+  ['ventana de fechas', 'Se muestra desde'],
+  ['formato del vídeo', 'co-orientacion'],
+  ['orientación en el listado', 'orientacion']
 ]) {
   if (profileHtml.includes(texto)) pass(nombre);
   else fail(`falta ${nombre} en el panel de admin`);
@@ -71,6 +85,18 @@ let migBono = '';
 try {
   migBono = await readFile(path.join(root, 'supabase', 'migrations', '202612100002_clases_online_bono_activo.sql'), 'utf8');
 } catch { /* se valida abajo */ }
+let migOrientacion = '';
+try {
+  migOrientacion = await readFile(path.join(root, 'supabase', 'migrations', '202612100003_clases_online_orientacion.sql'), 'utf8');
+} catch { /* se valida abajo */ }
+for (const [nombre, texto] of [
+  ['columna orientacion', 'add column if not exists orientacion'],
+  ['valores horizontal|vertical', "orientacion in ('horizontal', 'vertical')"]
+]) {
+  if (migOrientacion.includes(texto)) pass(nombre);
+  else fail(`falta ${nombre} en la migración de orientación`);
+}
+
 for (const [nombre, texto] of [
   ['funcion tiene_bono_activo', 'create or replace function public.tiene_bono_activo'],
   ['bono ilimitado vigente', 'unlimited_membership_periods'],
@@ -95,8 +121,9 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
     .replace(/^\s*let clasesOnlineCargando = false;\s*/m, '')
     .replace(/^\s*let puedeVerOnline = null;[^\n]*\n/m, '');
   const clasesMock = [
-    { id: 'aaaa1111-aaaa-1111-aaaa-1111aaaa1111', titulo: 'Vinyasa suave · Yanira', descripcion: 'Sesión de 60 min', origen: 'youtube', youtube_id: 'dQw4w9WgXcQ', imagen_url: null, profesor_nombre: 'Yanira', fecha_clase: '2027-01-08', duracion_minutos: 60 },
-    { id: 'bbbb2222-bbbb-2222-bbbb-2222bbbb2222', titulo: 'Hatha recuperador', descripcion: 'Posturas mantenidas', origen: 'youtube', youtube_id: 'https://youtu.be/ABCDEFGH123', imagen_url: 'https://img.example/x.jpg', profesor_nombre: 'Yanira', fecha_clase: '2027-01-12', duracion_minutos: 75 }
+    { id: 'aaaa1111-aaaa-1111-aaaa-1111aaaa1111', titulo: 'Vinyasa suave · Yanira', descripcion: 'Sesión de 60 min', origen: 'youtube', youtube_id: 'dQw4w9WgXcQ', imagen_url: null, profesor_nombre: 'Yanira', fecha_clase: '2027-01-08', duracion_minutos: 60, orientacion: 'vertical' },
+    { id: 'bbbb2222-bbbb-2222-bbbb-2222bbbb2222', titulo: 'Hatha recuperador', descripcion: 'Posturas mantenidas', origen: 'youtube', youtube_id: 'https://youtu.be/ABCDEFGH123', imagen_url: 'https://img.example/x.jpg', profesor_nombre: 'Yanira', fecha_clase: '2027-01-12', duracion_minutos: 75, orientacion: 'horizontal' },
+    { id: 'cccc3333-cccc-3333-cccc-3333cccc3333', titulo: 'Yin de cierre', descripcion: 'Para terminar el día', origen: 'youtube', youtube_id: 'LEAK12345678', imagen_url: 'https://i.ytimg.com/vi/LEAK12345678/hqdefault.jpg', profesor_nombre: 'Yanira', fecha_clase: '2027-01-15', duracion_minutos: 45, orientacion: 'horizontal' }
   ];
   try {
     const textos = {
@@ -107,7 +134,13 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
       onlineWatchBtn: 'Ver clase', onlineHideBtn: 'Ocultar reproductor', onlineError: 'No hemos podido cargar las clases.',
       onlineLoginTitle: 'Accede para ver las clases', onlineLoginDesc: 'Las clases online están en la zona privada.',
       onlineGoProfileBtn: 'Iniciar sesión / crear cuenta', onlineMinSuffix: 'min',
-      onlineSinBonoTitle: 'Necesitas un bono activo', onlineSinBonoDesc: 'Contrata un bono para verlas.', onlineGoTarifasBtn: 'Ver bonos y tarifas'
+      onlineSinBonoTitle: 'Necesitas un bono activo', onlineSinBonoDesc: 'Contrata un bono para verlas.', onlineGoTarifasBtn: 'Ver bonos y tarifas',
+      onlineVerticalTag: 'Vídeo vertical', onlinePlayerPlay: 'Reproducir', onlinePlayerPause: 'Pausar',
+      onlinePlayerReplay: 'Volver a ver', onlinePlayerMute: 'Silenciar', onlinePlayerUnmute: 'Activar sonido',
+      onlinePlayerFull: 'Pantalla completa', onlinePlayerExitFull: 'Salir de pantalla completa',
+      onlinePlayerProgress: 'Progreso de la clase', onlinePlayerError: 'No se pudo reproducir la clase.',
+      onlinePlayerRetry: 'Reintentar', onlinePlayerBrand: 'Clase grabada · solo para alumnado de GEN Yoga',
+      onlinePlayerVertical: 'Formato vertical'
     };
     const nTrMock = (k) => (Object.prototype.hasOwnProperty.call(textos, k) ? textos[k] : `{${k}}`);
     const fabrica = new Function(
@@ -117,7 +150,7 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
        let clasesOnlineCache = cacheInicial || null;
        const clasesOnlineCargando = false;
        ${codigo}
-       return { render: renderClasesOnlineScreen, cargar: cargarClasesOnline, extrae: youtubeIdDesdeUrl };`
+       return { render: renderClasesOnlineScreen, cargar: cargarClasesOnline, extrae: youtubeIdDesdeUrl, codifica: gyCodificarVideo, decodifica: gyDecodificarVideo };`
     );
     const docMock = { getElementById: () => null, querySelectorAll: () => [] };
     // orden: currentUser, nativeSupa, window, document, gyTelemetry, nTr, esqueletos, escape, idioma, cache
@@ -139,12 +172,22 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
     else fail('la pantalla no muestra el título de la sección');
     if (htmlPantalla.includes('Vinyasa suave · Yanira') && htmlPantalla.includes('Hatha recuperador')) pass('lista de clases publicadas');
     else fail('la lista no muestra las clases');
-    if (htmlPantalla.includes('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')) pass('reproductor dentro de la app (ID directo)');
-    else fail('no se genera el iframe del vídeo con ID directo');
-    if (htmlPantalla.includes('https://www.youtube-nocookie.com/embed/ABCDEFGH123')) pass('reproductor con enlace corto de YouTube');
-    else fail('no se extrae el ID desde youtu.be');
-    if (htmlPantalla.includes('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg')) pass('miniatura automática de YouTube');
-    else fail('no se usa la miniatura de YouTube');
+    if (!htmlPantalla.includes('dQw4w9WgXcQ') && !htmlPantalla.includes('ABCDEFGH123') && !htmlPantalla.includes('LEAK12345678')) pass('el ID del vídeo no se escribe en claro');
+    else fail('el ID del vídeo aparece en claro en la pantalla');
+    if (htmlPantalla.includes('data-video=')) pass('ID ofuscado en el marcado');
+    else fail('falta el ID ofuscado en el marcado');
+    if (ctx.codifica('dQw4w9WgXcQ') !== 'dQw4w9WgXcQ' && ctx.decodifica(ctx.codifica('dQw4w9WgXcQ')) === 'dQw4w9WgXcQ') pass('codificación reversible solo en memoria');
+    else fail('la codificación del ID no funciona');
+    if (ctx.extrae('https://youtube.com/shorts/T0YZ3caaMlQ?feature=share') === 'T0YZ3caaMlQ') pass('enlace de Shorts reconocido');
+    else fail('no se extrae el ID de un enlace de Shorts');
+    if (htmlPantalla.includes('data-orientacion="vertical"')) pass('formato vertical por clase');
+    else fail('no se marca el formato vertical');
+    if (htmlPantalla.includes('https://img.example/x.jpg')) pass('portada propia si existe');
+    else fail('no se usa la imagen propia');
+    if (!htmlPantalla.includes('i.ytimg.com')) pass('no se cuela una miniatura de YouTube como portada');
+    else fail('una miniatura de YouTube se coló como portada');
+    if (!htmlPantalla.includes('youtube.com')) pass('sin enlaces a YouTube en la pantalla');
+    else fail('la pantalla contiene un enlace a YouTube');
     if (htmlPantalla.includes('online-player-aaaa1111-aaaa-1111-aaaa-1111aaaa1111')) pass('zona de reproductor por clase');
     else fail('falta el contenedor del reproductor por clase');
     if (clasesMock.every((c) => !htmlPantalla.includes('plantillas sin escape'))) pass('marcado escapado');

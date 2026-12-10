@@ -16,7 +16,10 @@ La sección **Clases Online** de la app está lista. Cuando Manu pase el enlace 
 npm run alta:clase-online -- "https://youtu.be/ID_DEL_VIDEO"
 ```
 
-Opciones (todas opcionales): `--titulo "..."`, `--descripcion "..."`, `--fecha 2027-01-08`, `--duracion 60`, `--profesora Yanira`, `--desde 2027-01-07T00:00:00+01:00`, `--hasta 2027-01-17T23:59:59+01:00`, `--dry-run`.
+Opciones (todas opcionales): `--titulo "..."`, `--descripcion "..."`, `--fecha 2027-01-08`, `--duracion 60`, `--profesora Yanira`, `--desde 2027-01-07T00:00:00+01:00`, `--hasta 2027-01-17T23:59:59+01:00`, `--vertical`, `--dry-run`.
+
+- `--vertical`: vídeo grabado en vertical (9:16, típico de un Short). El reproductor de la app muestra la caja vertical. Sin esta opción se usa 16:9 horizontal.
+- `--dry-run`: enseña el SQL que se ejecutaría **sin tocar la base de datos**.
 
 Por defecto:
 - profesora **Yanira**;
@@ -44,6 +47,16 @@ Comprueba que las funciones y la política RLS exigen **bono activo**, que cada 
 - **No cuentan**: cuenta gratis, clases sueltas ni packs.
 - La ventana de fechas se evalúa en el servidor (`now()`), no en el móvil.
 
-## 5. Migración futura a privacidad real
+## 5. Cómo se protege el enlace en la app
 
-La tabla tiene `origen` (`youtube` | `storage`) y `storage_path`. Si se quiere privacidad real con URLs firmadas que caducan, se cambia el origen de las filas y el reproductor de la app sin cambiar el resto del sistema.
+- El ID del vídeo **nunca se escribe en claro** en la pantalla: viaja ofuscado en el marcado y se decodifica en memoria solo al pulsar reproducir.
+- El reproductor tiene **portada, barra y controles propios de GEN Yoga**: no se muestra el título de YouTube, ni el botón de compartir, ni «Ver en YouTube», ni recomendaciones.
+- No se usan miniaturas de YouTube (`i.ytimg.com`): su URL contiene el ID. Si no hay imagen propia se muestra una portada de GEN Yoga.
+- El iframe se crea al darle a reproducir y se destruye al cerrar el reproductor, sin dejar el enlace en el DOM.
+- La pantalla bloquea el menú contextual y la selección de texto sobre el reproductor.
+
+## 6. Límite real (importante) y migración futura
+
+Con YouTube «no listado», el vídeo se carga desde YouTube en el dispositivo del alumno: alguien con conocimientos técnicos (inspección de red del WebView) **podría ver la petición igualmente**, y cualquiera con el enlace puede verlo fuera de la app. La app lo hace difícil pero no imposible.
+
+Para privacidad real: la tabla ya tiene `origen` (`youtube` | `storage`) y `storage_path`. Cuando el vídeo esté en **Supabase Storage** con URLs firmadas que caducan, se cambia el origen de la fila y el reproductor; así no existe un enlace público que extraer. Grabar la pantalla tampoco se puede impedir en ningún caso.
