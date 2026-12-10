@@ -17,6 +17,14 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.9.1 (Build 295) — 10 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Clases Online restringidas a clientes con bono activo
+- **Build:** #295 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
+
 ## v18.9.0 (Build 294) — 10 dic 2026 · Nueva funcionalidad
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).
