@@ -32,6 +32,8 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 - **Contabilidad B:** sin importe (0)
 - **Informe:** `docs/informes/v18.11.0.md`
 
+> **Sin cambio de versión web (herramientas, v18.11.0):** scripts `alta:clase-online` y `verificar:clases-online` + `docs/CLASES-ONLINE.md`. Permiten dar de alta un vídeo de YouTube «no listado» de Yanira con un solo comando (ventana 7–17 enero 2027, profesora por defecto) y comprobar que no es privado y que el acceso por bono activo sigue vigente. No afecta a la web ni a las apps.
+
 ## v18.10.0 — 10 dic 2026 · Desarrollo
 
 - **Descripción:** Seccion Clases Online en la app: clases grabadas en zona privada con cuenta, ventana de publicacion y gestion desde el panel de admin (ámbito: clases)
