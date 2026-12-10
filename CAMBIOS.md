@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.9.1 — 10 dic 2026 · Incidencia
+
+- **Descripción:** Corregir enlaces de Farmacia Q19 (Maps y WhatsApp propios) y dirección a Joaquín Quijada 19 (ámbito: farmacia)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.9.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.9.1.md`
+
 ## v18.9.0 — 8 dic 2026 · Desarrollo
 
 - **Descripción:** Pantalla propia de Farmacia Q19 en la app con publicaciones editables desde el panel de admin (ámbito: clases)
