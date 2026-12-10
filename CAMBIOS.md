@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.10.0 — 10 dic 2026 · Desarrollo
+
+- **Descripción:** Seccion Clases Online en la app: clases grabadas en zona privada con cuenta, ventana de publicacion y gestion desde el panel de admin (ámbito: clases)
+- **Validación:** npm test
+- **Tag:** `v18.10`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.10.0.md`
+
 ## v18.9.1 — 10 dic 2026 · Incidencia
 
 - **Descripción:** Corregir enlaces de Farmacia Q19 (Maps y WhatsApp propios) y dirección a Joaquín Quijada 19 (ámbito: farmacia)
