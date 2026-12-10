@@ -22,8 +22,10 @@ else fail('falta renderClasesOnlineScreen');
 if (indexHtml.includes("nativeGo('clases-online')")) pass('acceso desde el inicio');
 else fail('no hay entrada a Clases Online desde el home');
 for (const [nombre, texto] of [
-  ['acceso solo con cuenta', 'if (!currentUser)'],
-  ['zona privada sin bono', 'para que practiques cuando quieras. Disponibles para todas las personas con cuenta en la app.'],
+  ['zona privada', 'if (!currentUser)'],
+  ['solo con bono activo', 'Disponibles durante la ausencia de Yanira para quienes tienen un bono activo.'],
+  ['comprobación del bono desde el servidor', "rpc('puede_ver_clases_online')"],
+  ['aviso si no tiene bono', 'onlineSinBonoTitle'],
   ['reproductor dentro de la app', 'youtube-nocookie.com/embed/'],
   ['ocultar reproductor', 'cerrarReproductorOnline'],
   ['ventana 7-17 enero', 'Del 7 al 17 de enero']
@@ -55,6 +57,7 @@ for (const [nombre, texto] of [
   ['origen youtube|storage', "origen in ('youtube', 'storage')"],
   ['ventana en RLS', 'disponible_hasta is null or now() < disponible_hasta'],
   ['lectura solo con cuenta', 'to authenticated'],
+
   ['escritura solo staff', 'public.es_staff_o_admin(auth.uid())']
 ]) {
   if (migracion.includes(texto)) pass(nombre);
@@ -64,6 +67,23 @@ if (/^revoke all on table public\.clases_online from public, anon;/m.test(migrac
 else fail('anon podría leer las clases online');
 
 // ── 4. Marcado real de la pantalla (lista, iframe y miniatura) ────────────
+let migBono = '';
+try {
+  migBono = await readFile(path.join(root, 'supabase', 'migrations', '202612100002_clases_online_bono_activo.sql'), 'utf8');
+} catch { /* se valida abajo */ }
+for (const [nombre, texto] of [
+  ['funcion tiene_bono_activo', 'create or replace function public.tiene_bono_activo'],
+  ['bono ilimitado vigente', 'unlimited_membership_periods'],
+  ['cupo inicial 4', 'v_cupo := 4'],
+  ['cupo mensual 8', 'v_cupo := 8'],
+  ['excluye clases sueltas y packs', 'Clases sueltas y packs NO dan acceso'],
+  ['RPC para la app', 'puede_ver_clases_online'],
+  ['exige bono activo en RLS', 'public.tiene_bono_activo(auth.uid())']
+]) {
+  if (migBono.includes(texto)) pass(nombre);
+  else fail(`falta ${nombre} en la migración de bono activo`);
+}
+
 console.log('\n--- 4. Marcado de la pantalla con clases publicadas ---');
 const bloqueInicio = indexHtml.indexOf('let clasesOnlineCache = null;');
 const bloqueFinRaw = indexHtml.indexOf('// PANTALLA DE FARMACIA Q19');
@@ -72,7 +92,8 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
 } else {
   const codigo = indexHtml.slice(bloqueInicio, bloqueFinRaw)
     .replace(/^\s*let clasesOnlineCache = null;\s*/m, '')
-    .replace(/^\s*let clasesOnlineCargando = false;\s*/m, '');
+    .replace(/^\s*let clasesOnlineCargando = false;\s*/m, '')
+    .replace(/^\s*let puedeVerOnline = null;[^\n]*\n/m, '');
   const clasesMock = [
     { id: 'aaaa1111-aaaa-1111-aaaa-1111aaaa1111', titulo: 'Vinyasa suave · Yanira', descripcion: 'Sesión de 60 min', origen: 'youtube', youtube_id: 'dQw4w9WgXcQ', imagen_url: null, profesor_nombre: 'Yanira', fecha_clase: '2027-01-08', duracion_minutos: 60 },
     { id: 'bbbb2222-bbbb-2222-bbbb-2222bbbb2222', titulo: 'Hatha recuperador', descripcion: 'Posturas mantenidas', origen: 'youtube', youtube_id: 'https://youtu.be/ABCDEFGH123', imagen_url: 'https://img.example/x.jpg', profesor_nombre: 'Yanira', fecha_clase: '2027-01-12', duracion_minutos: 75 }
@@ -85,19 +106,21 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
       onlineEmptyTitle: 'Todavía no hay clases publicadas', onlineEmptyDesc: 'En cuanto se cuelgue una clase grabada, la verás aquí.',
       onlineWatchBtn: 'Ver clase', onlineHideBtn: 'Ocultar reproductor', onlineError: 'No hemos podido cargar las clases.',
       onlineLoginTitle: 'Accede para ver las clases', onlineLoginDesc: 'Las clases online están en la zona privada.',
-      onlineGoProfileBtn: 'Iniciar sesión / crear cuenta', onlineMinSuffix: 'min'
+      onlineGoProfileBtn: 'Iniciar sesión / crear cuenta', onlineMinSuffix: 'min',
+      onlineSinBonoTitle: 'Necesitas un bono activo', onlineSinBonoDesc: 'Contrata un bono para verlas.', onlineGoTarifasBtn: 'Ver bonos y tarifas'
     };
     const nTrMock = (k) => (Object.prototype.hasOwnProperty.call(textos, k) ? textos[k] : `{${k}}`);
     const fabrica = new Function(
-      'currentUser', 'nativeSupa', 'window', 'document', 'gyTelemetry', 'nTr', 'renderNativeSkeletonCards', 'escapeHtmlNat', 'langFn', 'cacheInicial',
-      `const getNativeLang = langFn || (() => 'es');
+      'currentUser', 'nativeSupa', 'window', 'document', 'gyTelemetry', 'nTr', 'renderNativeSkeletonCards', 'escapeHtmlNat', 'langFn', 'cacheInicial', 'permisoOnline',
+      `const puedeVerOnline = permisoOnline === true;
+       const getNativeLang = langFn || (() => 'es');
        let clasesOnlineCache = cacheInicial || null;
        const clasesOnlineCargando = false;
        ${codigo}
        return { render: renderClasesOnlineScreen, cargar: cargarClasesOnline, extrae: youtubeIdDesdeUrl };`
     );
     const docMock = { getElementById: () => null, querySelectorAll: () => [] };
-    // orden: currentUser, nativeSupa, window, document, gyTelemetry, nTr, esqueletos, escape, idioma
+    // orden: currentUser, nativeSupa, window, document, gyTelemetry, nTr, esqueletos, escape, idioma, cache
     const ctx = fabrica(
       { id: 'u', email: 'p@genyoga.studio' },
       null,
@@ -108,7 +131,8 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
       () => '<div class="skeleton"></div>',
       (v) => String(v ?? '').replace(/[<>"]/g, ''),
       () => 'es',
-      clasesMock
+      clasesMock,
+      true
     );
     const htmlPantalla = ctx.render();
     if (htmlPantalla.includes('CLASES ONLINE.')) pass('título y cabecera de la sección');
@@ -127,11 +151,16 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
     // Sin sesión: debe pedir cuenta
     const ctxSinSesion = fabrica(
       null, null, { gyHaptic: () => {} }, docMock, null,
-      (k) => `{${k}}`, () => '', (v) => String(v ?? ''), () => 'es'
+      nTrMock, () => '', (v) => String(v ?? ''), () => 'es', null, false
     );
     const htmlLogin = ctxSinSesion.render();
-    if (htmlLogin.includes('onlineGoProfileBtn') && htmlLogin.includes('onlineLoginTitle')) pass('sin sesión pide iniciar sesión');
+    if (htmlLogin.includes('Iniciar sesión / crear cuenta') && htmlLogin.includes('Accede para ver las clases')) pass('sin sesión pide iniciar sesión');
     else fail('sin sesión debería pedir cuenta');
+    const ctxSinBono = fabrica({ id: 'u' }, null, { gyHaptic: () => {} }, docMock, null,
+      nTrMock, () => '', (v) => String(v ?? ''), () => 'es', null, false);
+    const htmlSinBono = ctxSinBono.render();
+    if (htmlSinBono.includes('Necesitas un bono activo') && htmlSinBono.includes('Ver bonos y tarifas')) pass('con cuenta pero sin bono avisa y lleva a tarifas');
+    else fail('sin bono debería avisar y llevar a tarifas');
   } catch (e) {
     fail(`error al ejecutar el marcado de Clases Online: ${e.message}`);
   }
