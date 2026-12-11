@@ -101,6 +101,7 @@ const PAGINAS_ESPERADAS = [
   'index.html',
   'maestros.html',
   'ofertas.html',
+  'online-player.html',
   'politica-privacidad.html',
   'profile.html',
   'success.html',
