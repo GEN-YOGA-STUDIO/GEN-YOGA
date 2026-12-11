@@ -17,6 +17,13 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.9.2 (Build 296) — 11 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Reproductor de Clases Online arreglado dentro de la app: el vídeo se incrusta a través de la página puente `online-player.html` servida desde genyoga.studio, que aporta el Referer HTTP válido que YouTube exige (error 153). Se mantiene la interfaz GEN, el ID ofuscado y la imposibilidad de compartir desde el reproductor.
+- **Build:** #296 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
 ## v18.9.1 (Build 295) — 10 dic 2026 · Parche / Hotfix
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).

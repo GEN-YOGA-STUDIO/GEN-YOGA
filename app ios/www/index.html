@@ -1563,7 +1563,7 @@
                             Política de privacidad
                         </a>
                     </div>
-                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.12.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.12.1 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </div>
@@ -1663,7 +1663,7 @@
                             class="hover:text-sand transition underline decoration-transparent hover:decoration-sand inline-flex items-center py-2 min-h-[44px]"
                             data-i18n="footer_privacy">Política de privacidad</a>
                     </div>
-                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.12.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.12.1 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </footer>
@@ -3417,7 +3417,7 @@
             function renderNativeSupportBlockHtml() {
                 const diag = (window.gyTelemetry && typeof window.gyTelemetry.getDiagnostics === 'function')
                     ? window.gyTelemetry.getDiagnostics()
-                    : { label: 'v18.12 (build 289) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
+                    : { label: 'App 18.9.2 (build 296) · ' + (window.Capacitor?.getPlatform?.() === 'ios' ? 'iOS' : 'Android') };
                 return `
                     <div id="native-support-card" style="margin-top:22px;padding:12px 14px;border-radius:16px;background:rgba(78,52,46,0.045);border:1px solid rgba(78,52,46,0.1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
                         <div style="min-width:0">
@@ -5490,53 +5490,81 @@
                 return gyOnlinePlayers.get(String(claseId)) || null;
             }
 
-            let gyYoutubeApiPromise = null;
+            // YouTube exige un Referer HTTP válido para incrustar vídeos y el
+            // WebView nativo carga la app desde un origen local
+            // (capacitor://localhost / https://localhost), que no lo envía: de
+            // ahí el error 153. El vídeo se incrusta en una página puente del
+            // dominio real (online-player.html en genyoga.studio) y la app la
+            // controla por postMessage, manteniendo su interfaz propia. El ID
+            // del vídeo nunca se escribe en la URL ni en el DOM.
+            const GY_ONLINE_RELAY_URL = 'https://genyoga.studio/online-player.html';
+            const GY_ONLINE_RELAY_VERSION = '1';
 
-            // Carga el IFrame API oficial una sola vez (necesario para poder
-            // controlar el vídeo y recibir su estado sin enseñar su interfaz).
-            function gyCargarYoutubeApi() {
-                if (typeof window === 'undefined') return Promise.reject(new Error('sin ventana'));
-                if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
-                if (gyYoutubeApiPromise) return gyYoutubeApiPromise;
-                gyYoutubeApiPromise = new Promise(function (resolve, reject) {
-                    try {
-                        window.onYouTubeIframeAPIReady = function () { resolve(window.YT); };
-                        const script = document.createElement('script');
-                        script.src = 'https://www.youtube.com/iframe_api';
-                        script.async = true;
-                        script.onerror = function () {
-                            gyYoutubeApiPromise = null;
-                            reject(new Error('No se pudo cargar el reproductor'));
-                        };
-                        document.head.appendChild(script);
-                    } catch (e) {
-                        gyYoutubeApiPromise = null;
-                        reject(e);
+            function gyOnlineRelayUrl() {
+                let base = GY_ONLINE_RELAY_URL;
+                try {
+                    const capacitorNativo = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+                    if (!capacitorNativo) {
+                        // Web (producción o local): la página puente viaja junto al index.
+                        base = new URL('online-player.html', window.location.href).href;
                     }
+                } catch (_) { }
+                try {
+                    const url = new URL(base);
+                    url.searchParams.set('v', GY_ONLINE_RELAY_VERSION);
+                    return url.href;
+                } catch (_) {
+                    return base;
+                }
+            }
+
+            function gyEnviarRelay(estado, mensaje) {
+                if (!estado || !estado.iframe || !estado.iframe.contentWindow) return;
+                try {
+                    estado.iframe.contentWindow.postMessage(Object.assign({ gyPlayer: 1 }, mensaje), '*');
+                } catch (_) { }
+            }
+
+            function gyManejarMensajeRelay(evento) {
+                const datos = evento && evento.data;
+                if (!datos || typeof datos !== 'object' || datos.gyPlayer !== 1) return;
+                let estado = null;
+                gyOnlinePlayers.forEach(function (posible) {
+                    if (posible.iframe && evento.source === posible.iframe.contentWindow) estado = posible;
                 });
-                return gyYoutubeApiPromise;
+                if (!estado) return;
+                const claseId = estado.claseId;
+                if (datos.evt === 'state') {
+                    gyAplicarEstadoOnline(claseId, Number(datos.state));
+                } else if (datos.evt === 'time') {
+                    estado.tiempo = Math.max(0, Number(datos.time) || 0);
+                    estado.duracion = Math.max(0, Number(datos.duration) || estado.duracion || 0);
+                    gyPintarControlesOnline(claseId);
+                } else if (datos.evt === 'error') {
+                    gyCmdOnline(estado, 'stopVideo');
+                    gyMostrarCargandoOnline(claseId, false);
+                    gyMostrarErrorOnline(claseId);
+                } else if (datos.evt === 'ready') {
+                    estado.relayListo = true;
+                }
+            }
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                window.addEventListener('message', gyManejarMensajeRelay);
             }
 
             function gyCmdOnline(estado, func, args) {
-                const yt = estado && estado.yt;
-                if (!yt || typeof yt[func] !== 'function') return;
-                try { yt[func].apply(yt, args || []); } catch (_) {}
-            }
-
-            function gyIniciarProgresoOnline(claseId) {
-                const estado = gyEstadoOnline(claseId);
-                if (!estado || estado.timerProgreso) return;
-                estado.timerProgreso = setInterval(function () {
-                    const st = gyEstadoOnline(claseId);
-                    if (!st || !st.yt) return;
-                    try {
-                        const dur = st.yt.getDuration ? st.yt.getDuration() : 0;
-                        const act = st.yt.getCurrentTime ? st.yt.getCurrentTime() : 0;
-                        if (dur) st.duracion = dur;
-                        st.tiempo = act;
-                        gyPintarControlesOnline(claseId);
-                    } catch (_) {}
-                }, 500);
+                if (!estado || !estado.iframe) return;
+                const valores = args || [];
+                const ordenes = {
+                    playVideo: { cmd: 'play' },
+                    pauseVideo: { cmd: 'pause' },
+                    seekTo: { cmd: 'seek', seconds: Number(valores[0]) || 0 },
+                    mute: { cmd: 'mute' },
+                    unMute: { cmd: 'unmute' },
+                    stopVideo: { cmd: 'stop' }
+                };
+                const orden = ordenes[func];
+                if (orden) gyEnviarRelay(estado, orden);
             }
 
             function gyAplicarEstadoOnline(claseId, playerState) {
@@ -5557,6 +5585,13 @@
                     gyMostrarControlesOnline(claseId);
                 } else if (playerState === 3) {
                     gyMostrarCargandoOnline(claseId, true);
+                } else if (playerState === 5) {
+                    // Vídeo cargado pero sin reproducir (autoplay bloqueado o pausa del sistema).
+                    estado.reproduciendo = false;
+                    clearTimeout(estado.timerError);
+                    gyMostrarCargandoOnline(claseId, false);
+                    gyMostrarPortadaOnline(claseId, 'pausa');
+                    gyMostrarControlesOnline(claseId);
                 } else if (playerState === 0) {
                     estado.reproduciendo = false;
                     estado.terminado = true;
@@ -5664,53 +5699,26 @@
                 if (!estado || !media || estado.creando) return;
                 const videoId = gyDecodificarVideo(estado.codificado);
                 if (!videoId) { gyMostrarErrorOnline(claseId); return; }
+                if (estado.iframe && media.contains(estado.iframe)) {
+                    gyEnviarRelay(estado, { cmd: 'load', videoId: videoId, autoplay: 1 });
+                    return;
+                }
                 estado.creando = true;
-                gyCargarYoutubeApi().then(function (YT) {
-                    if (!gyEstadoOnline(claseId) || estado.yt) return;
-                    media.innerHTML = '';
-                    const montaje = document.createElement('div');
-                    media.appendChild(montaje);
-                    estado.yt = new YT.Player(montaje, {
-                        videoId: videoId,
-                        // Dominio «nocookie»: no se leen cookies de YouTube.
-                        host: 'https://www.youtube-nocookie.com',
-                        playerVars: {
-                            playsinline: 1,
-                            rel: 0,
-                            modestbranding: 1,
-                            iv_load_policy: 3,
-                            disablekb: 1,
-                            fs: 0,
-                            controls: 0,
-                            autoplay: 1,
-                            origin: (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) ? location.origin : undefined
-                        },
-                        events: {
-                            onReady: function (evento) {
-                                estado.listo = true;
-                                try {
-                                    estado.iframe = evento.target.getIframe();
-                                    estado.iframe.setAttribute('title', estado.titulo || 'GEN YOGA');
-                                    estado.iframe.setAttribute('tabindex', '-1');
-                                } catch (_) {}
-                                evento.target.playVideo();
-                                gyIniciarProgresoOnline(claseId);
-                            },
-                            onStateChange: function (evento) {
-                                gyAplicarEstadoOnline(claseId, Number(evento.data));
-                            },
-                            onError: function () {
-                                gyMostrarCargandoOnline(claseId, false);
-                                gyMostrarErrorOnline(claseId);
-                            }
-                        }
-                    });
-                }).catch(function () {
-                    gyMostrarCargandoOnline(claseId, false);
-                    gyMostrarErrorOnline(claseId);
-                }).finally(function () {
-                    estado.creando = false;
+                media.innerHTML = '';
+                const iframe = document.createElement('iframe');
+                iframe.src = gyOnlineRelayUrl();
+                iframe.title = estado.titulo || 'GEN YOGA';
+                iframe.setAttribute('tabindex', '-1');
+                iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+                iframe.setAttribute('allowfullscreen', '');
+                iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                iframe.addEventListener('load', function () {
+                    if (gyEstadoOnline(claseId) !== estado || estado.iframe !== iframe) return;
+                    gyEnviarRelay(estado, { cmd: 'load', videoId: videoId, autoplay: 1 });
                 });
+                media.appendChild(iframe);
+                estado.iframe = iframe;
+                estado.creando = false;
             }
 
             function gyReproducirOnline(claseId) {
@@ -5723,14 +5731,14 @@
                 gyOcultarPortadaOnline(claseId);
                 gyOcultarErrorOnline(claseId);
                 gyMostrarCargandoOnline(claseId, true);
-                if (estado.yt) {
+                if (estado.iframe) {
                     gyCmdOnline(estado, 'playVideo');
                 } else {
                     gyCrearIframeOnline(claseId);
                 }
                 clearTimeout(estado.timerError);
                 estado.timerError = setTimeout(function () {
-                    if (estado.estadoYt !== 1 && estado.estadoYt !== 2 && estado.estadoYt !== 3) {
+                    if ([1, 2, 3, 5].indexOf(estado.estadoYt) === -1) {
                         gyMostrarCargandoOnline(claseId, false);
                         gyMostrarErrorOnline(claseId);
                     }
@@ -5741,14 +5749,16 @@
                 const estado = gyEstadoOnline(claseId);
                 if (!estado) return;
                 gyOcultarErrorOnline(claseId);
+                clearTimeout(estado.timerError);
                 clearInterval(estado.timerProgreso);
                 estado.timerProgreso = null;
-                if (estado.yt) {
+                if (estado.iframe) {
                     gyCmdOnline(estado, 'stopVideo');
-                    try { estado.yt.destroy(); } catch (_) {}
-                    estado.yt = null;
+                    try { estado.iframe.src = 'about:blank'; } catch (_) { }
+                    try { estado.iframe.remove(); } catch (_) { }
                 }
                 estado.iframe = null;
+                estado.relayListo = false;
                 estado.estadoYt = -1;
                 estado.duracion = 0;
                 estado.tiempo = 0;
@@ -5780,7 +5790,7 @@
                     return;
                 }
                 if (accion === 'toggle') {
-                    if (!estado.yt) { gyReproducirOnline(claseId); return; }
+                    if (!estado.iframe) { gyReproducirOnline(claseId); return; }
                     if (estado.reproduciendo) {
                         gyCmdOnline(estado, 'pauseVideo');
                         estado.reproduciendo = false;
@@ -5819,8 +5829,8 @@
                     codificado: cont.dataset.video || '',
                     vertical: vertical,
                     iframe: null,
-                    yt: null,
                     creando: false,
+                    relayListo: false,
                     timerProgreso: null,
                     reproduciendo: false,
                     silenciado: false,
@@ -5921,12 +5931,10 @@
                     clearTimeout(estado.timerError);
                     clearTimeout(estado.timerControles);
                     clearInterval(estado.timerProgreso);
-                    if (estado.yt) {
+                    if (estado.iframe) {
                         gyCmdOnline(estado, 'stopVideo');
-                        try { estado.yt.destroy(); } catch (_) {}
-                    } else if (estado.iframe) {
-                        try { estado.iframe.src = 'about:blank'; } catch (_) {}
-                        try { estado.iframe.remove(); } catch (_) {}
+                        try { estado.iframe.src = 'about:blank'; } catch (_) { }
+                        try { estado.iframe.remove(); } catch (_) { }
                     }
                     gyOnlinePlayers.delete(claseId);
                 }

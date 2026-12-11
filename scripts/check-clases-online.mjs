@@ -13,6 +13,10 @@ const fail = (m) => { errores.push(m); console.error(`  ❌ ${m}`); };
 
 const indexHtml = await readFile(path.join(root, 'index.html'), 'utf8');
 const profileHtml = await readFile(path.join(root, 'profile.html'), 'utf8');
+let relayHtml = '';
+try {
+  relayHtml = await readFile(path.join(root, 'online-player.html'), 'utf8');
+} catch { /* se valida abajo */ }
 
 console.log('\n--- 1. Sección en la app ---');
 if (indexHtml.includes("case 'clases-online':")) pass('pantalla en el router de la app');
@@ -26,14 +30,11 @@ for (const [nombre, texto] of [
   ['solo con bono activo', 'Disponibles durante la ausencia de Yanira para quienes tienen un bono activo.'],
   ['comprobación del bono desde el servidor', "rpc('puede_ver_clases_online')"],
   ['aviso si no tiene bono', 'onlineSinBonoTitle'],
-  ['reproductor dentro de la app', 'youtube-nocookie.com'],
-  ['reproductor oficial controlado por la app', 'new YT.Player'],
-  ['API de YouTube bajo demanda', 'iframe_api'],
+  ['reproductor dentro de la app', 'online-player.html'],
+  ['control del reproductor por mensajes', 'postMessage'],
+  ['protocolo del reproductor', 'gyPlayer'],
   ['ocultar reproductor', 'cerrarReproductorOnline'],
   ['ventana 7-17 enero', 'Del 7 al 17 de enero'],
-  ['controles propios (sin barra de YouTube)', 'controls: 0'],
-  ['sin recomendaciones de YouTube', 'rel: 0'],
-  ['sin anotaciones de YouTube', 'iv_load_policy: 3'],
   ['ID ofuscado en el marcado', 'gyCodificarVideo'],
   ['ID decodificado solo en memoria', 'gyDecodificarVideo'],
   ['formato vertical 9:16', 'gy-player--vertical']
@@ -45,6 +46,21 @@ if (!indexHtml.includes('i.ytimg.com/vi/')) pass('sin miniaturas de YouTube (su 
 else fail('se sigue usando la miniatura de YouTube, que contiene el ID del vídeo');
 if (!indexHtml.includes('youtube.com/embed/')) pass('sin iframe embed con el ID en claro');
 else fail('queda un iframe embed de YouTube con el ID en claro');
+
+console.log('\n--- 1b. Página puente del reproductor (online-player.html) ---');
+for (const [nombre, texto] of [
+  ['reproductor oficial controlado por la app', 'YT.Player'],
+  ['API de YouTube bajo demanda', 'iframe_api'],
+  ['dominio nocookie', 'youtube-nocookie.com'],
+  ['controles propios (sin barra de YouTube)', 'controls: 0'],
+  ['sin recomendaciones de YouTube', 'rel: 0'],
+  ['sin anotaciones de YouTube', 'iv_load_policy: 3'],
+  ['ID recibido por mensaje', 'videoId'],
+  ['origen https del dominio real', 'origin: window.location.origin']
+]) {
+  if (relayHtml.includes(texto)) pass(nombre);
+  else fail(`falta ${nombre} en la página puente`);
+}
 
 console.log('\n--- 2. Panel de administración (profile.html) ---');
 for (const [nombre, texto] of [

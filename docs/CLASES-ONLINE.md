@@ -7,7 +7,7 @@ La sección **Clases Online** de la app está lista. Cuando Manu pase el enlace 
 - Subirlo con visibilidad **«No listado»**.
 - **No «Privado»**: los vídeos privados no se pueden incrustar y exigen invitar cuentas de Google una a una; en la app daría "vídeo no disponible".
 - **No «Público»**: aparecería en búsquedas.
-- En YouTube Studio → Configuración → **Restringir cómo se puede incrustar**: dejarlo permitido para todos los dominios (o incluir `https://genyoga.studio`). No limitarlo solo a dominios, porque la app móvil usa otro origen.
+- En YouTube Studio → Configuración → **Restringir cómo se puede incrustar**: dejarlo permitido para todos los dominios (o incluir `https://genyoga.studio`). La app reproduce el vídeo a través de `online-player.html`, una página puente servida desde `genyoga.studio`, así que YouTube ve ese dominio como embedder y no el origen local del WebView.
 - No compartir el enlace fuera del panel de administración: "no listado" significa que cualquiera con el enlace podría verlo.
 
 ## 2. Alta (un solo comando)
@@ -53,6 +53,7 @@ Comprueba que las funciones y la política RLS exigen **bono activo**, que cada 
 - El reproductor tiene **portada, barra y controles propios de GEN Yoga**: no se muestra el título de YouTube, ni el botón de compartir, ni «Ver en YouTube», ni recomendaciones.
 - No se usan miniaturas de YouTube (`i.ytimg.com`): su URL contiene el ID. Si no hay imagen propia se muestra una portada de GEN Yoga.
 - El iframe se crea al darle a reproducir y se destruye al cerrar el reproductor, sin dejar el enlace en el DOM.
+- **Por qué hay una página puente:** YouTube exige un `Referer` HTTP válido para incrustar vídeos (error 153 si falta). El WebView de la app carga el contenido desde un origen local (`capacitor://localhost` / `https://localhost`) que no envía ese `Referer`, así que el vídeo se incrusta en `online-player.html` (servida desde `genyoga.studio`) y la app la controla por `postMessage`. El ID del vídeo se envía por mensaje, nunca en la URL de la página puente.
 - La pantalla bloquea el menú contextual y la selección de texto sobre el reproductor.
 
 ## 6. Límite real (importante) y migración futura
