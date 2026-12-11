@@ -1,6 +1,14 @@
 # Release de apps a PRO — estado y siguientes pasos
 
-_Actualizado: 9 dic 2026._
+_Actualizado: 12 dic 2026._
+
+## iOS 18.10 (12 dic 2026) — binario inválido reparado y reenviado ✅
+
+- **Síntoma:** App Store Connect marcaba la versión **18.10** como `INVALID_BINARY` y la entrega `d0f9587d-1ca0-4e04-be05-500d8bc6c216` como `UNRESOLVED_ISSUES`.
+- **Causa:** la versión 18.10 tenía asociado el build **297 del tren 18.9** (subido el 10 dic), no el build 297 del tren **18.10** (subido el 11 dic). Hay dos builds con el mismo número 297; Apple veía un binario que no correspondía a la versión.
+- **Arreglo:** build correcto reasociado (`e79bc36f-733c-4f1d-a025-0e3ad8f69b85`), ítem rechazado marcado como resuelto (`resolved: true`) y entrega reenviada. Estado actual: **WAITING_FOR_REVIEW** (versión 18.10, build 297).
+- **Herramienta:** `scripts/submit-testflight.mjs` ahora filtra el build por número **y** tren de versión, y ya no interpreta un 409 de Apple como «ya vinculado».
+- **Cuenta demo:** `prueba@prueba.com` inicia sesión correctamente contra Supabase (probado).
 
 ## Punto de partida
 

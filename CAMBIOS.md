@@ -40,6 +40,8 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 - **Contabilidad B:** sin importe (0)
 - **Informe:** `docs/informes/v18.12.0.md`
 
+> **Sin cambio de versión web (herramientas, v18.12.0):** `scripts/submit-testflight.mjs` elige el build por número **y** tren de versión (18.10/297 vs 18.9/297) y deja de interpretar un 409 de Apple como «ya vinculado». Se usó para reparar el envío iOS 18.10: la versión tenía asociado el build 297 del tren 18.9 (estado INVALID_BINARY); ahora tiene el 297 del tren 18.10 y la entrega está en revisión. No afecta a la web.
+
 ## v18.11.0 — 10 dic 2026 · Desarrollo
 
 - **Descripción:** Clases Online restringidas a clientes con bono activo (Ilimitado, Mensual o Inicial con cupo) y no solo con cuenta (ámbito: clases)

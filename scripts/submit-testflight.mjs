@@ -80,7 +80,13 @@ async function api(method, path, body = null, token) {
     json = JSON.parse(text);
   } catch {}
   if (!res.ok) {
-    const details = json?.errors?.map((e) => `${e.code}: ${e.detail || e.title}`).join(' | ') || text.slice(0, 500);
+    const details = json?.errors?.map((e) => {
+      const base = `${e.code}: ${e.detail || e.title}`;
+      const asociados = e.meta?.associatedErrors
+        ? Object.values(e.meta.associatedErrors).flat().map((a) => a.detail || a.title).join(' | ')
+        : '';
+      return asociados ? `${base} (${asociados})` : base;
+    }).join(' | ') || text.slice(0, 500);
     throw new Error(`API ${method} ${path} → ${res.status}: ${details}`);
   }
   return json;
@@ -292,17 +298,28 @@ if (version) {
 
 // 3. Esperar build procesado (hasta ~40 min)
 // NOTA: /v1/apps/{id}/builds no admite filter ni sort → se filtra en cliente.
-console.log(`  ⏳ Esperando build ${BUILD} procesado en TestFlight...`);
+// Un mismo número de build puede existir en varios trenes (18.9/297 y 18.10/297):
+// hay que exigir que el tren (preReleaseVersion) sea la versión que se envía.
+console.log(`  ⏳ Esperando build ${BUILD} de la versión ${VERSION} procesado en TestFlight...`);
 let build = null;
 const deadline = Date.now() + 40 * 60 * 1000;
 for (;;) {
-  const builds = await auth('GET', `/v1/builds?filter[app]=${app.id}&limit=200`);
-  const candidates = (builds?.data || []).filter((b) => String(b.attributes?.version) === String(BUILD));
+  const builds = await auth('GET', `/v1/builds?filter[app]=${app.id}&include=preReleaseVersion&limit=200`);
+  const trenes = new Map(
+    (builds?.included || [])
+      .filter((x) => x.type === 'preReleaseVersions')
+      .map((x) => [x.id, String(x.attributes?.version || '')])
+  );
+  const mismoNumero = (builds?.data || []).filter((b) => String(b.attributes?.version) === String(BUILD));
+  const candidates = mismoNumero.filter((b) => trenes.get(b.relationships?.preReleaseVersion?.data?.id) === String(VERSION));
   candidates.sort((a, b) => new Date(b.attributes?.uploadedDate) - new Date(a.attributes?.uploadedDate));
   build = candidates[0] || null;
   const state = build?.attributes?.processingState;
   if (build && (state === 'VALID' || state === 'INVALID')) break;
-  if (Date.now() > deadline) throw new Error(`Build ${BUILD} no apareció/validó en 40 min (último estado: ${state || 'ausente'}).`);
+  if (Date.now() > deadline) {
+    const vistos = mismoNumero.map((b) => trenes.get(b.relationships?.preReleaseVersion?.data?.id) || '?').join(', ');
+    throw new Error(`Build ${BUILD} de la versión ${VERSION} no apareció/validó en 40 min (último estado: ${state || 'ausente'}; trenes con ese número: ${vistos || 'ninguno'}).`);
+  }
   console.log(`     … estado: ${state || 'aún no subido'} (reintento en 60s)`);
   await sleep(60000);
 }
@@ -365,9 +382,12 @@ try {
       });
       console.log(`  ✅ Versión ${VERSION} vinculada a la reviewSubmission`);
     } catch (itemErr) {
-      if (String(itemErr.message).includes('409') || String(itemErr.message).includes('already') || String(itemErr.message).includes('DUPLICATE')) {
+      const msg = String(itemErr.message);
+      if (msg.includes('already') || msg.includes('DUPLICATE')) {
         console.log(`  ℹ️ La versión ya estaba vinculada a la reviewSubmission`);
       } else {
+        // Un 409 aquí suele ser que la versión sigue en una entrega anterior
+        // (p. ej. rechazada). No se debe continuar como si se hubiera vinculado.
         throw itemErr;
       }
     }
