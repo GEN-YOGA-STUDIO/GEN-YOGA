@@ -78,6 +78,7 @@ const files = [
   'aviso-legal.html',
   'success.html',
   'cancel.html',
+  'online-player.html',
   'supabase/functions/create-checkout-session/index.ts'
 ];
 
