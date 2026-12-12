@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.17.1 — 12 dic 2026 · Incidencia
+
+- **Descripción:** Interacciones modo Completa: el gráfico queda obligado a mostrar solo datos de hoy en adelante (el tracking completo se implementó hoy); el histórico solo visible en modo Comparable (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.17.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.17.1.md`
+
 ## v18.17.0 — 12 dic 2026 · Desarrollo
 
 - **Descripción:** Dashboard ejecutivo: rango temporal personalizado (Desde/Hasta) además de presets, y el rango ahora filtra de verdad las series temporales (altas diarias, ocupación por día, franjas horarias, citas de consultas y rendimiento por profesor) con fecha inicio y fin (ámbito: dashboard)

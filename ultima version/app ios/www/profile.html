@@ -4588,6 +4588,10 @@
                                         class="px-2 py-1 rounded-lg border border-cocoa/15 text-xs text-cocoa bg-white focus:outline-none focus:ring-2 focus:ring-olive/40">
                                 </div>
                             </div>
+                            <p class="text-[10px] text-cocoa/40 mb-3 flex items-center gap-1.5">
+                                <i class="ph-bold ph-info"></i>
+                                <span id="inter-modo-nota">Modo Completa: solo datos desde hoy (el tracking completo se activó hoy). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.</span>
+                            </p>
                             <div class="relative w-full h-80 sm:h-96">
                                 <canvas id="chart-interacciones"></canvas>
                             </div>
@@ -4993,7 +4997,7 @@
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_legal">Aviso Legal</a> • <a
                                 href="politica-privacidad.html"
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_privacy">Política de Privacidad</a></span>
-                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.17.0 | &copy; 2026 Gen Yoga</span>
+                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.17.1 | &copy; 2026 Gen Yoga</span>
                     </div>
                 </div>
             </footer>
@@ -19289,11 +19293,25 @@
                     startKey = formatDateLocal(d);
                 } // 'all' => sin filtro inferior
             }
+            // OBLIGATORIO e inmodificable: el tracking completo (visitas, clicks,
+            // shares, CTAs, descargas) se implementó HOY. En modo 'completa' el
+            // gráfico solo puede mostrar datos de hoy en adelante; el histórico
+            // solo es válido en modo 'base' (Comparable).
+            if (interaccionesModo === 'completa') {
+                if (!startKey || startKey < hoy) startKey = hoy;
+                if (endKey < hoy) endKey = hoy;
+            }
             if (endKey < startKey) endKey = startKey;
             return { startKey, endKey };
         }
 
         function pintarBotonesModoInteracciones() {
+            const nota = document.getElementById('inter-modo-nota');
+            if (nota) {
+                nota.textContent = interaccionesModo === 'completa'
+                    ? 'Modo Completa: solo datos desde hoy (el tracking completo se activó hoy). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.'
+                    : 'Modo Comparable: todo el histórico usando solo señales presentes en toda la historia (aperturas app, altas, reservas, compras). Cambia a «Completa» para ver el detalle de uso web/app desde hoy.';
+            }
             document.querySelectorAll('#inter-modo-toggle button').forEach(btn => {
                 const active = btn.dataset.modo === interaccionesModo;
                 btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ' +
@@ -19347,7 +19365,7 @@
             const { startKey, endKey } = interaccionesRangoEfectivo();
             const badge = document.getElementById('inter-chart-range-badge');
             if (badge) {
-                badge.textContent = interaccionesPreset === 'all' && !interaccionesDesde
+                badge.textContent = (interaccionesPreset === 'all' && !interaccionesDesde && interaccionesModo !== 'completa')
                     ? 'Todo el histórico'
                     : `${startKey.split('-').reverse().join('/')} → ${endKey.split('-').reverse().join('/')}`;
             }
@@ -19384,6 +19402,12 @@
         function renderInteraccionesBreakdown(rows) {
             const tbody = document.getElementById('inter-breakdown-body');
             if (!tbody) return;
+            // En modo 'completa' solo cuentan datos de hoy en adelante (misma
+            // regla obligatoria que la gráfica), aunque la caché tenga historia.
+            if (interaccionesModo === 'completa') {
+                const hoyK = madridDateKey(new Date()) || formatDateLocal(new Date());
+                rows = (rows || []).filter(r => r.day && r.day >= hoyK);
+            }
             if (!rows || !rows.length) {
                 tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-cocoa/40 italic">Sin datos todavía en este rango.</td></tr>';
                 return;
