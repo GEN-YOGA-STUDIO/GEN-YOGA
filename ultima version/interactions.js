@@ -5,9 +5,10 @@
  * No almacena user_id, email ni datos personales: solo un session_anon_id
  * aleatorio por pestaña (sessionStorage) y metadatos saneados en servidor.
  *
- * Ponderación oficial (la misma que aplica el RPC en base de datos):
- *   page_view=1 · click=1 · share=2 · cta_click=3 · app_download=10
- * El dashboard admin agrega SUM(points) por día (Europe/Madrid).
+ * Ponderación oficial v2 (la misma que aplica el RPC en base de datos):
+ *   page_view=1 · click=1 · share=3 · cta_click=4 · app_download=10
+ *   scroll_depth=1 · engagement=1
+ * El dashboard admin agrega por día (Europe/Madrid) vía v_daily_interactions.
  */
 (function () {
   'use strict';
@@ -227,10 +228,72 @@
     } catch (e) {}
   }
 
+  // ---------------- scroll depth (hitos 25/50/75/100%, 1 vez por página/sesión) ----------------
+  var SCROLL_MILESTONES = [25, 50, 75, 100];
+  function trackScrollDepth() {
+    var fired = {};
+    var ticking = false;
+    function check() {
+      ticking = false;
+      try {
+        var doc = document.documentElement;
+        var scrollTop = window.pageYOffset || doc.scrollTop || 0;
+        var scrollHeight = Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0);
+        var clientHeight = window.innerHeight || doc.clientHeight || 1;
+        var denom = Math.max(scrollHeight - clientHeight, 1);
+        var pct = Math.min(100, Math.round((scrollTop / denom) * 100));
+        SCROLL_MILESTONES.forEach(function (m) {
+          if (pct >= m && !fired[m]) {
+            fired[m] = true;
+            var flagKey = 'gy_ia_scroll_' + currentPageName() + '_' + m;
+            if (!safeGet(window.sessionStorage, flagKey)) {
+              safeSet(window.sessionStorage, flagKey, '1');
+              report('scroll_depth', { element: 'depth_' + m });
+            }
+          }
+        });
+      } catch (e) {}
+    }
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; setTimeout(check, 150); }
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (!ticking) { ticking = true; setTimeout(check, 150); }
+    });
+  }
+
+  // ---------------- engagement: página visible ≥30 s (1 vez por página/sesión) ----------------
+  var visibleSince = Date.now();
+  var engagedSent = false;
+  function maybeSendEngagement() {
+    if (engagedSent) return;
+    var secs = Math.round((Date.now() - visibleSince) / 1000);
+    if (secs < 30) return;
+    engagedSent = true;
+    try {
+      var flagKey = 'gy_ia_eng_' + currentPageName();
+      if (safeGet(window.sessionStorage, flagKey)) return;
+      safeSet(window.sessionStorage, flagKey, '1');
+      report('engagement', { element: 'visible_' + Math.min(secs, 600) + 's' });
+    } catch (e) {}
+  }
+  function trackEngagement() {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        maybeSendEngagement();
+      } else {
+        visibleSince = Date.now();
+      }
+    });
+    window.addEventListener('pagehide', maybeSendEngagement);
+  }
+
   // ---------------- arranque ----------------
   function init() {
     trackPageView();
     flushOfflineQueue();
+    trackScrollDepth();
+    trackEngagement();
     document.addEventListener('click', onDocumentClick, true);
     window.addEventListener('online', flushOfflineQueue);
     // Reintento pasivo si la pestaña vuelve a primer plano.
