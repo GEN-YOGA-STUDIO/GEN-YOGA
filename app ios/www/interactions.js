@@ -260,6 +260,9 @@
     window.addEventListener('resize', function () {
       if (!ticking) { ticking = true; setTimeout(check, 150); }
     });
+    // Evaluación inicial (scroll restaurado, página corta, imágenes aún cargando).
+    setTimeout(check, 500);
+    window.addEventListener('load', function () { setTimeout(check, 500); });
   }
 
   // ---------------- engagement: página visible ≥30 s (1 vez por página/sesión) ----------------
@@ -278,6 +281,10 @@
     } catch (e) {}
   }
   function trackEngagement() {
+    // Disparo a los ~35 s si la página sigue visible (cubre pestañas que no se ocultan nunca).
+    setTimeout(function () {
+      if (document.visibilityState === 'visible') maybeSendEngagement();
+    }, 35000);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         maybeSendEngagement();
