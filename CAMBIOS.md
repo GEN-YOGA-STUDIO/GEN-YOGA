@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.15.0 — 12 dic 2026 · Desarrollo
+
+- **Descripción:** Dashboard admin: sección Interacciones con rango propio (presets + fechas) y indicadores reales trazables (altas, reservas, compras, aperturas app iOS/Android, descargas) vía vista v_daily_interactions (ámbito: dashboard)
+- **Validación:** npm test
+- **Tag:** `v18.15`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.15.0.md`
+
 ## v18.14.3 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Fix dashboard: ReferenceError countBienvenida rompía cargarDashboardAdmin (error boundary + sección Interacciones vacía); backfill histórico de interacciones desde cold_start/perfiles/reservas/compras reales (ámbito: dashboard)
