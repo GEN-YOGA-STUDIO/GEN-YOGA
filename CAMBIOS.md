@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.16.0 — 12 dic 2026 · Desarrollo
+
+- **Descripción:** Dashboard Interacciones: doble vista de la gráfica — modo Comparable (solo señales presentes en toda la historia: aperturas app, altas, reservas, compras) y modo Completa (las 9 señales con tracking en vivo). KPIs, desglose y tooltip se adaptan al modo (ámbito: dashboard)
+- **Validación:** npm test
+- **Tag:** `v18.16`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.16.0.md`
+
 ## v18.15.0 — 12 dic 2026 · Desarrollo
 
 - **Descripción:** Dashboard admin: sección Interacciones con rango propio (presets + fechas) y indicadores reales trazables (altas, reservas, compras, aperturas app iOS/Android, descargas) vía vista v_daily_interactions (ámbito: dashboard)
