@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.14.3 — 12 dic 2026 · Incidencia
+
+- **Descripción:** Fix dashboard: ReferenceError countBienvenida rompía cargarDashboardAdmin (error boundary + sección Interacciones vacía); backfill histórico de interacciones desde cold_start/perfiles/reservas/compras reales (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.14.3`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.14.3.md`
+
 ## v18.14.1 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Fix dashboard Interacciones: error boundary por .gte() encadenado tras .order() en supabase-js (q.gte is not a function) + catch en carga de eventos y marcadores (ámbito: dashboard)
