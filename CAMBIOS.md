@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.16.1 — 12 dic 2026 · Incidencia
+
+- **Descripción:** Fix dashboard Interacciones: ReferenceError setKpi al cambiar a modo Comparable (KPIs re-render) (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.16.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.16.1.md`
+
 ## v18.16.0 — 12 dic 2026 · Desarrollo
 
 - **Descripción:** Dashboard Interacciones: doble vista de la gráfica — modo Comparable (solo señales presentes en toda la historia: aperturas app, altas, reservas, compras) y modo Completa (las 9 señales con tracking en vivo). KPIs, desglose y tooltip se adaptan al modo (ámbito: dashboard)
