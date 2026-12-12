@@ -4595,7 +4595,7 @@
                             </div>
                             <p class="text-[10px] text-cocoa/40 mb-3 flex items-center gap-1.5">
                                 <i class="ph-bold ph-info"></i>
-                                <span id="inter-modo-nota">Modo Completa: solo datos desde hoy (el tracking completo se activó hoy). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.</span>
+                                <span id="inter-modo-nota">Modo Completa: solo datos desde el 12 dic (activación del tracking completo). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.</span>
                             </p>
                             <div class="relative w-full h-80 sm:h-96">
                                 <canvas id="chart-interacciones"></canvas>
@@ -5002,7 +5002,7 @@
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_legal">Aviso Legal</a> • <a
                                 href="politica-privacidad.html"
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_privacy">Política de Privacidad</a></span>
-                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.19.1 | &copy; 2026 Gen Yoga</span>
+                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.19.2 | &copy; 2026 Gen Yoga</span>
                     </div>
                 </div>
             </footer>
@@ -18321,8 +18321,6 @@
         let chartConsultationsTypesInstance = null;
         let chartProfessorsPerformanceInstance = null;
         let chartInteractionsInstance = null;
-        let interaccionesMarkersCache = [];
-        let interaccionesDayKeysCache = [];
 
         function cambiarSeccionDashboard(seccion) {
             currentDashboardSection = seccion || 'global';
@@ -19243,12 +19241,15 @@
         // sección (presets + fechas propias), independiente del dashboard.
         // ============================================================
         const INTERACCIONES_PRESETS = { '7d': 7, '30d': 30, '90d': 90, 'all': null };
+        // Día en que se activó el tracking completo (v18.19+). El modo 'completa'
+        // nunca puede mostrar datos anteriores a esta fecha.
+        const INTERACCIONES_COMPLETA_DESDE = '2026-12-12';
         let interaccionesPreset = '30d';
         let interaccionesDesde = '';
         let interaccionesHasta = '';
         // 'completa' = las 9 señales (tracker en vivo + histórico) · 'base' = solo
         // señales presentes en TODA la historia (comparable ayer/hoy/mañana)
-        let interaccionesModo = 'completa';
+        let interaccionesModo = 'base';
 
         // Señales que existen desde antes del tracker: aperturas de app (telemetría),
         // altas (profiles), reservas confirmadas y compras (stripe). Su score es
@@ -19301,12 +19302,14 @@
                 } // 'all' => sin filtro inferior
             }
             // OBLIGATORIO e inmodificable: el tracking completo (visitas, clicks,
-            // shares, CTAs, descargas) se implementó HOY. En modo 'completa' el
-            // gráfico solo puede mostrar datos de hoy en adelante; el histórico
-            // solo es válido en modo 'base' (Comparable).
+            // shares, CTAs, descargas) se implementó el INTERACCIONES_COMPLETA_DESDE.
+            // En modo 'completa' el gráfico solo puede mostrar datos desde ese día
+            // en adelante; el histórico solo es válido en modo 'base' (Comparable).
+            // El inicio es FIJO (no "hoy" dinámico): si no, mañana desaparecerían
+            // los datos de hoy y la gráfica nunca acumularía tendencia.
             if (interaccionesModo === 'completa') {
-                if (!startKey || startKey < hoy) startKey = hoy;
-                if (endKey < hoy) endKey = hoy;
+                if (!startKey || startKey < INTERACCIONES_COMPLETA_DESDE) startKey = INTERACCIONES_COMPLETA_DESDE;
+                if (endKey < INTERACCIONES_COMPLETA_DESDE) endKey = INTERACCIONES_COMPLETA_DESDE;
             }
             if (endKey < startKey) endKey = startKey;
             return { startKey, endKey };
@@ -19316,8 +19319,8 @@
             const nota = document.getElementById('inter-modo-nota');
             if (nota) {
                 nota.textContent = interaccionesModo === 'completa'
-                    ? 'Modo Completa: solo datos desde hoy (el tracking completo se activó hoy). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.'
-                    : 'Modo Comparable: todo el histórico usando solo señales presentes en toda la historia (aperturas app, altas, reservas, compras). Cambia a «Completa» para ver el detalle de uso web/app desde hoy.';
+                    ? 'Modo Completa: solo datos desde el 12 dic (activación del tracking completo). Cambia a «Comparable» para ver todo el histórico con las señales que siempre existieron.'
+                    : 'Modo Comparable: todo el histórico usando solo señales presentes en toda la historia (aperturas app, altas, reservas, compras). Cambia a «Completa» para ver el detalle de uso web/app desde el 12 dic.';
             }
             document.querySelectorAll('#inter-modo-toggle button').forEach(btn => {
                 const active = btn.dataset.modo === interaccionesModo;
@@ -19330,8 +19333,9 @@
             if (modo !== 'base' && modo !== 'completa') return;
             interaccionesModo = modo;
             pintarBotonesModoInteracciones();
-            // Re-render con los datos ya cargados: guardamos la última consulta
-            void recargarInteraccionesVista();
+            // Recarga completa: el rango efectivo cambia con el modo, así que hay
+            // que volver a consultar (badge, KPIs, gráfica y desglose coherentes).
+            void cargarInteraccionesDashboard().catch(function () {});
         }
         window.setInteraccionesModo = setInteraccionesModo;
 
@@ -19388,7 +19392,7 @@
                         <tr><td style="padding:4px 6px;">Compra (Stripe)</td><td style="padding:4px 6px;text-align:right;">15</td><td style="padding:4px 6px;">Ingreso real. Es la señal más valiosa del embudo.</td></tr>
                     </table>
                     <p style="margin:0 0 8px;"><strong>Embudo:</strong> visita/click/scroll/tiempo (ruido) → share/CTA (intención) → apertura app (uso) → alta (cuenta) → reserva (compromiso) → descarga (canal propio) → compra (dinero).</p>
-                    <p style="margin:0;"><strong>Modos de la gráfica:</strong> «Completa» usa las 9 señales y solo puede mostrar datos de hoy en adelante (el tracking se activó hoy). «Comparable» usa solo las 4 señales presentes en toda la historia (aperturas app, altas, reservas, compras) para poder comparar con cualquier fecha pasada y futura.</p>
+                    <p style="margin:0;"><strong>Modos de la gráfica:</strong> «Completa» usa las 9 señales y solo puede mostrar datos desde el 12 dic de 2026 (día en que se activó el tracking completo). «Comparable» usa solo las 4 señales presentes en toda la historia (aperturas app, altas, reservas, compras) para poder comparar con cualquier fecha pasada y futura.</p>
                 </div>`;
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
@@ -19425,29 +19429,18 @@
 
             const rows = (rowsRes.status === 'fulfilled' && rowsRes.value && rowsRes.value.data) ? rowsRes.value.data : [];
             const markers = (mkRes.status === 'fulfilled' && mkRes.value && mkRes.value.data) ? mkRes.value.data : [];
-            interaccionesMarkersCache = markers || [];
-            interaccionesRowsCache = rows || [];
-
             renderInteraccionesChart(rows, markers || []);
             renderInteraccionesBreakdown(rows);
             renderInteraccionesMarkersList(markers || []);
         }
 
-        // Re-render sin nueva consulta (cambio de modo base/completa)
-        let interaccionesRowsCache = [];
-        function recargarInteraccionesVista() {
-            renderInteraccionesChart(interaccionesRowsCache, interaccionesMarkersCache || []);
-            renderInteraccionesBreakdown(interaccionesRowsCache);
-        }
-
         function renderInteraccionesBreakdown(rows) {
             const tbody = document.getElementById('inter-breakdown-body');
             if (!tbody) return;
-            // En modo 'completa' solo cuentan datos de hoy en adelante (misma
-            // regla obligatoria que la gráfica), aunque la caché tenga historia.
+            // En modo 'completa' solo cuentan datos desde la activación del
+            // tracking completo (misma regla obligatoria que la gráfica).
             if (interaccionesModo === 'completa') {
-                const hoyK = madridDateKey(new Date()) || formatDateLocal(new Date());
-                rows = (rows || []).filter(r => r.day && r.day >= hoyK);
+                rows = (rows || []).filter(r => r.day && r.day >= INTERACCIONES_COMPLETA_DESDE);
             }
             if (!rows || !rows.length) {
                 tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-cocoa/40 italic">Sin datos todavía en este rango.</td></tr>';
@@ -19633,7 +19626,6 @@
                 cursor.setDate(cursor.getDate() + 1);
                 guard++;
             }
-            interaccionesDayKeysCache = dayKeys;
 
             // Media móvil de 7 días (incluye el día actual)
             const avg7 = scoreData.map((_, i) => {

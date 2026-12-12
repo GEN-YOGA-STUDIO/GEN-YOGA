@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.19.2 — 12 dic 2026 · Incidencia
+
+- **Descripción:** Interacciones: arreglar gráfico al cambiar de modo — el toggle ahora recarga datos (antes re-renderizaba caché del rango anterior) y el modo Completa fija su inicio en el 12 dic (activación del tracking) en vez de 'hoy' dinámico, que mañana habría borrado los datos de hoy; modo por defecto ahora Comparable para que la gráfica sea buena nada más entrar (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.19.2`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.19.2.md`
+
 ## v18.19.1 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Interacciones: afinar tracking engagement — evaluación inicial de scroll (scroll restaurado/página corta) y disparo de sesión ≥30s a los 35s aunque la pestaña nunca se oculte (ámbito: analytics)
