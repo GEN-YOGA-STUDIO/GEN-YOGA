@@ -4952,7 +4952,7 @@
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_legal">Aviso Legal</a> • <a
                                 href="politica-privacidad.html"
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_privacy">Política de Privacidad</a></span>
-                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.14.0 | &copy; 2026 Gen Yoga</span>
+                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.14.1 | &copy; 2026 Gen Yoga</span>
                     </div>
                 </div>
             </footer>
@@ -19127,7 +19127,8 @@
 
             // Sección Interacciones: carga propia (eventos de uso, no depende de los caches de arriba)
             if (currentDashboardSection === 'interacciones') {
-                void cargarInteraccionesDashboard(rango);
+                // .catch(() => {}) evita que un fallo de red/RLS dispare el error boundary global
+                void cargarInteraccionesDashboard(rango).catch(function () {});
             }
         }
 
@@ -19161,11 +19162,12 @@
             }
 
             const inicio = interaccionesRangoInicio(rango);
+            // OJO: en supabase-js los filtros (.gte) deben ir ANTES de .order()/.limit()
+            // (una vez llamado .order() el builder ya no expone .gte y lanzaría TypeError).
             let q = client.from('app_interaction_events')
-                .select('event_type,page,element,platform,app_version,session_anon_id,points,created_at')
-                .order('created_at', { ascending: true })
-                .limit(50000);
+                .select('event_type,page,element,platform,app_version,session_anon_id,points,created_at');
             if (inicio) q = q.gte('created_at', inicio.toISOString());
+            q = q.order('created_at', { ascending: true }).limit(50000);
 
             const [evRes, mkRes] = await Promise.allSettled([
                 q,
@@ -19260,6 +19262,7 @@
 
         async function guardarMarkerInteraccion(ev) {
             ev.preventDefault();
+            try {
             const dateEl = document.getElementById('inter-marker-date');
             const titleEl = document.getElementById('inter-marker-title');
             const descEl = document.getElementById('inter-marker-desc');
@@ -19284,16 +19287,23 @@
             const Toast = Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 1500 });
             Toast.fire({ icon: 'success', title: 'Marcador guardado' });
             await cargarInteraccionesDashboard(currentDashboardRange);
+            } catch (err) {
+                console.warn('guardarMarkerInteraccion:', err);
+            }
         }
         window.guardarMarkerInteraccion = guardarMarkerInteraccion;
 
         async function eliminarMarkerInteraccion(id) {
-            const { error } = await client.from('dashboard_markers').delete().eq('id', id);
-            if (error) {
-                Swal.fire('Error', 'No se pudo eliminar: ' + error.message, 'error');
-                return;
+            try {
+                const { error } = await client.from('dashboard_markers').delete().eq('id', id);
+                if (error) {
+                    Swal.fire('Error', 'No se pudo eliminar: ' + error.message, 'error');
+                    return;
+                }
+                await cargarInteraccionesDashboard(currentDashboardRange);
+            } catch (err) {
+                console.warn('eliminarMarkerInteraccion:', err);
             }
-            await cargarInteraccionesDashboard(currentDashboardRange);
         }
         window.eliminarMarkerInteraccion = eliminarMarkerInteraccion;
 

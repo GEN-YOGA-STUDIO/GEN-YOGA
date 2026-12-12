@@ -24,12 +24,20 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.14.1 — 12 dic 2026 · Incidencia
+
+- **Descripción:** Fix dashboard Interacciones: error boundary por .gte() encadenado tras .order() en supabase-js (q.gte is not a function) + catch en carga de eventos y marcadores (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.14.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.14.1.md`
+
 ## v18.14.0 — 12 dic 2026 · Desarrollo
 
 - **Descripción:** Dashboard admin: nueva sección Interacciones con gráfica diaria (page_view/click/CTA/share/descarga ponderados), tracker interactions.js en web+apps y marcadores manuales de eventos (ámbito: dashboard)
 - **Validación:** npm test
 - **Tag:** `v18.14`
-- **Contabilidad B:** sin importe (0)
+- **Contabilidad B:** Pendiente 25
 - **Informe:** `docs/informes/v18.14.0.md`
 
 ## v18.12.1 — 11 dic 2026 · Incidencia
