@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.18.0 — 12 dic 2026 · Desarrollo
+
+- **Descripción:** Interacciones: fórmula Interaction Score v2 afinada (share 3, CTA 4, reserva 8, alta 6, compra 15) calculada desde conteos en v_daily_interactions + botón info con explicación completa de pesos y su justificación (ámbito: dashboard)
+- **Validación:** npm test
+- **Tag:** `v18.18`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.18.0.md`
+
 ## v18.17.1 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Interacciones modo Completa: el gráfico queda obligado a mostrar solo datos de hoy en adelante (el tracking completo se implementó hoy); el histórico solo visible en modo Comparable (ámbito: dashboard)
