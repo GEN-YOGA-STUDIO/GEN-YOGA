@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.17.0 — 12 dic 2026 · Desarrollo
+
+- **Descripción:** Dashboard ejecutivo: rango temporal personalizado (Desde/Hasta) además de presets, y el rango ahora filtra de verdad las series temporales (altas diarias, ocupación por día, franjas horarias, citas de consultas y rendimiento por profesor) con fecha inicio y fin (ámbito: dashboard)
+- **Validación:** npm test
+- **Tag:** `v18.17`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.17.0.md`
+
 ## v18.16.1 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Fix dashboard Interacciones: ReferenceError setKpi al cambiar a modo Comparable (KPIs re-render) (ámbito: dashboard)
