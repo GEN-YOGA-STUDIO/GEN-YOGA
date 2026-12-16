@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.26.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Suscripción: el botón de cancelar solo aparece si hay una suscripción real, cancelar consulta Stripe antes y cert no marca cancelada una suscripción inexistente (ámbito: perfil)
+- **Validación:** npm test
+- **Tag:** `v18.26`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.26.0.md`
+
 ## v18.25.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Ajustes de Perfil: gestionar la suscripción recurrente (cancelar, reactivar o comprobar en Stripe) junto a la Zona de Peligro (ámbito: perfil)

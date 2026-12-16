@@ -1581,42 +1581,58 @@ for (const file of htmls) {
             || ['active', 'trialing', 'past_due'].indexOf(profSub.stripe_subscription_status) !== -1
             || !!finPeriodo;
           var finSimulado = profSub.stripe_current_period_end || finPeriodo;
-          var respuesta = function (extra) {
+          var respuesta = function (estado, extra) {
             var base = {
               ok: true,
               action: subAction,
-              hasRecurringSubscription: tieneSub,
+              hasRecurringSubscription: !!estado.tiene,
               changed: false,
               subscriptions: [],
-              access_until: finSimulado,
+              access_until: estado.fin || null,
               cert_simulado: true
             };
             Object.keys(extra || {}).forEach(function (k) { base[k] = extra[k]; });
-            if (tieneSub) {
+            if (estado.tiene) {
               base.subscriptions = [{
-                subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado',
+                subscription_id: estado.subId || 'sub_cert_simulado',
                 purchase_type: 'bono_cert',
-                status: profSub.stripe_subscription_status || 'active',
-                cancel_at_period_end: !!profSub.stripe_cancel_at_period_end,
-                current_period_end: finSimulado
+                status: estado.status || 'active',
+                cancel_at_period_end: !!estado.cancelada,
+                current_period_end: estado.fin || null
               }];
             }
             return new Response(JSON.stringify(base), { status: 200, headers: { 'Content-Type': 'application/json' } });
           };
-          if (subAction === 'status') return respuesta({});
+          var estadoSub = {
+            tiene: tieneSub,
+            fin: finSimulado,
+            subId: profSub.stripe_subscription_id || null,
+            status: profSub.stripe_subscription_status || null,
+            cancelada: !!profSub.stripe_cancel_at_period_end
+          };
+          if (subAction === 'status') return respuesta(estadoSub, {});
+          // Sin suscripción real en cert no se escribe nada: igual que en
+          // producción, no hay nada que cancelar y no se marca como cancelada.
+          if (!tieneSub) return respuesta(estadoSub, {});
           var parche = subAction === 'cancel_at_period_end'
-            ? {
+            ? Object.assign({
                 stripe_cancel_at_period_end: true,
                 stripe_subscription_status: profSub.stripe_subscription_status || 'active',
-                stripe_subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado',
-                stripe_current_period_end: finSimulado
-              }
+                stripe_subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado'
+              }, finSimulado ? { stripe_current_period_end: finSimulado } : {})
             : { stripe_cancel_at_period_end: false };
           return fetch('${urlCert}/rest/v1/profiles?id=eq.' + subUid, {
             method: 'PATCH',
             headers: hSub,
             body: JSON.stringify(parche)
-          }).then(function () { return respuesta({ changed: true, hasRecurringSubscription: true }); });
+          }).then(function () {
+            var nuevo = Object.assign({}, estadoSub, {
+              subId: parche.stripe_subscription_id || estadoSub.subId,
+              status: parche.stripe_subscription_status || estadoSub.status,
+              cancelada: subAction === 'cancel_at_period_end'
+            });
+            return respuesta(nuevo, { changed: true });
+          });
         });
       })
       .catch(function (errSub) {
