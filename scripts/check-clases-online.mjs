@@ -37,7 +37,11 @@ for (const [nombre, texto] of [
   ['ventana 7-17 enero', 'Del 7 al 17 de enero'],
   ['ID ofuscado en el marcado', 'gyCodificarVideo'],
   ['ID decodificado solo en memoria', 'gyDecodificarVideo'],
-  ['formato vertical 9:16', 'gy-player--vertical']
+  ['formato vertical 9:16', 'gy-player--vertical'],
+  ['avance y retroceso de 10 s', 'data-accion="back10"'],
+  ['pantalla encendida durante la reproducción', 'wakeLock'],
+  ['un solo reproductor a la vez', 'document.querySelectorAll(\'.gy-player-slot\')'],
+  ['cierre del reproductor con el botón atrás', '__cerrarReproductorOnlineVisible']
 ]) {
   if (indexHtml.includes(texto)) pass(nombre);
   else fail(`falta ${nombre} en la app`);

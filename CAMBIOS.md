@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.24.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Clases Online: reproductor más usable (avance/retroceso 10 s, controles táctiles en pantalla completa, área segura y pantalla encendida durante la reproducción) (ámbito: clases-online)
+- **Validación:** npm test
+- **Tag:** `v18.24`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.24.0.md`
+
 ## v18.23.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Perfil: cancelar o reactivar la renovación de los bonos recurrentes desde el perfil, con consulta real a Stripe y simulación en cert (ámbito: perfil)
