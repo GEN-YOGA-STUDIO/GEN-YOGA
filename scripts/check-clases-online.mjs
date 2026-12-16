@@ -132,7 +132,8 @@ for (const [nombre, texto] of [
 }
 
 console.log('\n--- 4. Marcado de la pantalla con clases publicadas ---');
-const bloqueInicio = indexHtml.indexOf('let clasesOnlineCache = null;');
+const bloqueInicioRaw = indexHtml.indexOf('// ── Biblioteca de Clases Online');
+const bloqueInicio = bloqueInicioRaw !== -1 ? bloqueInicioRaw : indexHtml.indexOf('let clasesOnlineCache = null;');
 const bloqueFinRaw = indexHtml.indexOf('// PANTALLA DE FARMACIA Q19');
 if (bloqueInicio === -1 || bloqueFinRaw === -1) {
   fail('no se pudo extraer el bloque de Clases Online para ejecutarlo');
@@ -140,7 +141,10 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
   const codigo = indexHtml.slice(bloqueInicio, bloqueFinRaw)
     .replace(/^\s*let clasesOnlineCache = null;\s*/m, '')
     .replace(/^\s*let clasesOnlineCargando = false;\s*/m, '')
-    .replace(/^\s*let puedeVerOnline = null;[^\n]*\n/m, '');
+    .replace(/^\s*let puedeVerOnline = null;[^\n]*\n/m, '')
+    // En el harness no hay renderCurrentScreen global: los handlers de
+    // favoritos/filtros solo re-renderizan; se sustituye por un no-op.
+    .replace(/renderCurrentScreen\(\);/g, 'void 0;');
   const clasesMock = [
     { id: 'aaaa1111-aaaa-1111-aaaa-1111aaaa1111', titulo: 'Vinyasa suave · Yanira', descripcion: 'Sesión de 60 min', origen: 'youtube', youtube_id: 'dQw4w9WgXcQ', imagen_url: null, profesor_nombre: 'Yanira', fecha_clase: '2027-01-08', duracion_minutos: 60, orientacion: 'vertical' },
     { id: 'bbbb2222-bbbb-2222-bbbb-2222bbbb2222', titulo: 'Hatha recuperador', descripcion: 'Posturas mantenidas', origen: 'youtube', youtube_id: 'https://youtu.be/ABCDEFGH123', imagen_url: 'https://img.example/x.jpg', profesor_nombre: 'Yanira', fecha_clase: '2027-01-12', duracion_minutos: 75, orientacion: 'horizontal' },
@@ -212,6 +216,20 @@ if (bloqueInicio === -1 || bloqueFinRaw === -1) {
     if (htmlPantalla.includes('online-player-aaaa1111-aaaa-1111-aaaa-1111aaaa1111')) pass('zona de reproductor por clase');
     else fail('falta el contenedor del reproductor por clase');
     if (clasesMock.every((c) => !htmlPantalla.includes('plantillas sin escape'))) pass('marcado escapado');
+    // Biblioteca v18.29 (Down Dog · Alo · Glo): constructor, filtros, colecciones, favoritas, semana.
+    if (htmlPantalla.includes('id="gy-builder-objetivo"') && htmlPantalla.includes('gyOnlineBuilderBuscar')) pass('constructor «Crea tu práctica» presente');
+    else fail('falta el constructor de práctica');
+    if (htmlPantalla.includes('id="gy-online-search"')) pass('buscador de la biblioteca presente');
+    else fail('falta el buscador de clases online');
+    if (htmlPantalla.includes('gyOnlineToggleFav')) pass('botón de favorita por clase presente');
+    else fail('faltan las favoritas por clase');
+    if (htmlPantalla.includes('gyOnlineSetFiltro')) pass('filtros/colecciones presentes');
+    else fail('faltan los filtros de la biblioteca');
+    if (htmlPantalla.includes('online-player-')) pass('semana de práctica renderizada');
+    else fail('no se renderiza la semana de práctica');
+    // Estilo derivado de «Vinyasa suave» debe ser chip VINYASA (mock devuelve la clave).
+    if (htmlPantalla.includes('{onlineStyleVinyasa}')) pass('estilo derivado por clase (Vinyasa)');
+    else fail('no se deriva el estilo de la clase');
     // Sin sesión: debe pedir cuenta
     const ctxSinSesion = fabrica(
       null, null, { gyHaptic: () => {} }, docMock, null,
