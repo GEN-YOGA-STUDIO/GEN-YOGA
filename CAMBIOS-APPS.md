@@ -17,6 +17,14 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.13.0 (Build 300) — 16 dic 2026 · Nueva funcionalidad
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Biblioteca de Clases Online renovada (constructor de practica, filtros, colecciones, favoritas, progreso y racha semanal), pestana Online con Bono Digital en Tarifas y modalidad presencial/online en Consultas
+- **Build:** #300 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
+
 ## v18.12.0 (Build 299) — 16 dic 2026 · Nueva funcionalidad
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).

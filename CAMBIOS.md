@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.29.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Biblioteca de Clases Online estilo Down Dog/Alo/Glo (constructor de practica, filtros, colecciones, favoritas y progreso), pestana Online con Bono Digital en Tarifas y modalidad presencial/online en Consultas (ámbito: clases)
+- **Validación:** npm test
+- **Tag:** `v18.29`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.29.0.md`
+
 ## v18.28.2 — 16 dic 2026 · Incidencia
 
 - **Descripción:** Automatismos: la puerta de producción espera hasta 35 min a cert (antes 5, fallaba con cert en curso) y jerarquía de títulos a11y corregida en tarifas (M01/M04) (ámbito: ci)
