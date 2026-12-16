@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.21.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Reorganizar la barra de administración: Sesiones fusiona Crear Sesiones e Inscribir Alumnos y Farmacia Q19 pasa dentro de Configuración (ámbito: perfil)
+- **Validación:** npm test
+- **Tag:** `v18.21`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.21.0.md`
+
 ## v18.20.1 — 16 dic 2026 · Incidencia
 
 - **Descripción:** La renovación cobrada en Stripe entrega el bono del nuevo ciclo también en el Ilimitado y sin duplicar periodos (ámbito: bonos)

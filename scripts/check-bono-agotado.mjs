@@ -108,7 +108,7 @@ for (const [nombre, texto] of [
     else fail(`falta ${nombre} en la app`);
 }
 for (const [nombre, texto] of [
-  ['tab de admin Farmacia Q19', "switchTab('admin-farmacia')"],
+  ['Farmacia Q19 dentro de Configuración (v18.21)', 'id="view-admin-farmacia"'],
   ['lista admin de publicaciones', 'cargarPostsFarmaciaAdmin'],
   ['modal de alta/edición', 'abrirModalPostFarmacia'],
   ['activar/archivar', 'alternarPostFarmacia'],
