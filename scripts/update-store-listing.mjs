@@ -88,7 +88,15 @@ async function apple() {
       throw new Error(`La versión ${VERSION} está en estado ${version.attributes.appStoreState} (no editable). Espera a que salga de revisión o usa otra versión.`);
     }
   } else if (!DRY) {
-    version = (await api('POST', '/v1/appStoreVersions', { data: { type: 'appStoreVersions', attributes: { platform: 'IOS', versionString: VERSION }, relationships: { app: { data: { type: 'apps', id: app.id } } } } })).data;
+    try {
+      version = (await api('POST', '/v1/appStoreVersions', { data: { type: 'appStoreVersions', attributes: { platform: 'IOS', versionString: VERSION }, relationships: { app: { data: { type: 'apps', id: app.id } } } } })).data;
+    } catch (e) {
+      if (String(e.message).includes('409')) {
+        const enRevision = (versions.data || []).filter((v) => ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_APPLE_RELEASE', 'PENDING_DEVELOPER_RELEASE'].includes(v.attributes.appStoreState));
+        throw new Error(`Apple no permite crear la versión ${VERSION} ahora (409): hay otra versión en revisión/publicación (${enRevision.map((v) => v.attributes.versionString).join(', ') || '?'}). Cuando salga de revisión, repite este comando tal cual: creará la versión, subirá textos y capturas. Detalle: ${e.message}`);
+      }
+      throw e;
+    }
     log(`  ✅ Versión ${VERSION} creada (${version.id})`);
   } else {
     log(`  🧪 [dry-run] se crearía la versión ${VERSION}`);
