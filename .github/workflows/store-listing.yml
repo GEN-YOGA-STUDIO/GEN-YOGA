@@ -1,0 +1,62 @@
+name: Actualizar ficha de tienda (App Store / Play)
+
+# Actualiza textos y capturas de la ficha desde docs/store-listing/.
+#   target=play   → Google Play (listings es-ES/en-US + capturas + feature graphic)
+#   target=apple  → App Store Connect (versión editable: textos + screenshot sets)
+#   apply=false   → dry-run (no escribe nada)
+# Secretos: PLAY_SERVICE_ACCOUNT_JSON, APP_STORE_CONNECT_PRIVATE_KEY,
+#           APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID.
+# OJO Apple: para enviar a revisión tras preparar la ficha, lanzar después
+# "Submit iOS to Review (auto)" (o scripts/submit-testflight.mjs) cuando no
+# haya otra versión ocupando el hueco de revisión.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Tienda a actualizar'
+        required: true
+        default: 'play'
+        type: choice
+        options: [play, apple, both]
+      apply:
+        description: 'Aplicar cambios (false = dry-run)'
+        required: true
+        default: false
+        type: boolean
+      version:
+        description: 'Versión App Store (vacío = textos.json)'
+        required: false
+        default: ''
+
+jobs:
+  store-listing:
+    name: Ficha de tienda
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Actualizar ficha
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          DRY=""
+          if [ "${{ inputs.apply }}" != "true" ]; then DRY="--dry-run"; fi
+          VER="${{ inputs.version }}"
+          if [ "${{ inputs.target }}" = "play" ] || [ "${{ inputs.target }}" = "both" ]; then
+            node scripts/update-store-listing.mjs play $DRY
+          fi
+          if [ "${{ inputs.target }}" = "apple" ] || [ "${{ inputs.target }}" = "both" ]; then
+            if [ -n "$VER" ]; then
+              node scripts/update-store-listing.mjs apple --version "$VER" $DRY
+            else
+              node scripts/update-store-listing.mjs apple $DRY
+            fi
+          fi
