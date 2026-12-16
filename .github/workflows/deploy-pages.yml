@@ -140,9 +140,13 @@ jobs:
 
               // Run aún en cola/ejecución (conclusion null)
               if (latest.status !== 'completed' || latest.conclusion === null) {
-                console.log(`⏳ cert-health Run #${latest.run_number} (${String(latest.head_sha).slice(0, 7)}) en curso. Esperando hasta 5 minutos a que finalice...`);
-                for (let i = 0; i < 30; i++) {
-                  await new Promise(r => setTimeout(r, 10000));
+                // La validación completa de cert tarda 12-20 minutos (incluye
+                // personas, a11y, rendimiento y datos vivos): se espera hasta
+                // 35 minutos en vez de 5, que hacía fallar la publicación justo
+                // después de cada push aunque cert acabase en verde.
+                console.log(`⏳ cert-health Run #${latest.run_number} (${String(latest.head_sha).slice(0, 7)}) en curso. Esperando hasta 35 minutos a que finalice...`);
+                for (let i = 0; i < 140; i++) {
+                  await new Promise(r => setTimeout(r, 15000));
                   const check = await github.rest.actions.getWorkflowRun({
                     owner, repo,
                     run_id: latest.id

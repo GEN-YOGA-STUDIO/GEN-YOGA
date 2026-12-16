@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.28.2 — 16 dic 2026 · Incidencia
+
+- **Descripción:** Automatismos: la puerta de producción espera hasta 35 min a cert (antes 5, fallaba con cert en curso) y jerarquía de títulos a11y corregida en tarifas (M01/M04) (ámbito: ci)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.28.2`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.28.2.md`
+
 ## v18.28.1 — 16 dic 2026 · Incidencia
 
 - **Descripción:** Revisión general: suscripción tolerante a ids obsoletos y sin contar canceladas, checkout del Bono Inicial valida su suscripción y el análisis económico usa días de Madrid (ámbito: dashboard)

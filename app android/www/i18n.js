@@ -225,6 +225,9 @@ const translations = {
 
         // tarifas.html (Pricing)
         "rates_title": "Tarifas",
+        "rates_yoga_section_title": "Clases y bonos de yoga",
+        "rates_consultas_section_title": "Consultas y terapias",
+        "rates_talleres_section_title": "Talleres y eventos",
         "rates_tab_yoga": "Clases",
         "rates_tab_psy": "Consultas",
         "rates_tab_workshops": "Eventos",
@@ -1572,6 +1575,9 @@ const translations = {
 
         // tarifas.html (Pricing)
         "rates_title": "Rates",
+        "rates_yoga_section_title": "Yoga classes and passes",
+        "rates_consultas_section_title": "Consultations and therapies",
+        "rates_talleres_section_title": "Workshops and events",
         "rates_tab_yoga": "Classes",
         "rates_tab_psy": "Consultations",
         "rates_tab_workshops": "Events",
