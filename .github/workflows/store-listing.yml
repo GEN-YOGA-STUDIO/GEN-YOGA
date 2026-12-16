@@ -28,6 +28,11 @@ on:
         description: 'Versión App Store (vacío = textos.json)'
         required: false
         default: ''
+      promote:
+        description: 'Play: promover el versionCode a producción en el mismo edit'
+        required: true
+        default: false
+        type: boolean
 
 jobs:
   store-listing:
@@ -49,9 +54,11 @@ jobs:
           set -euo pipefail
           DRY=""
           if [ "${{ inputs.apply }}" != "true" ]; then DRY="--dry-run"; fi
+          PROMOTE=""
+          if [ "${{ inputs.promote }}" = "true" ]; then PROMOTE="--promote-production"; fi
           VER="${{ inputs.version }}"
           if [ "${{ inputs.target }}" = "play" ] || [ "${{ inputs.target }}" = "both" ]; then
-            node scripts/update-store-listing.mjs play $DRY
+            node scripts/update-store-listing.mjs play $PROMOTE $DRY
           fi
           if [ "${{ inputs.target }}" = "apple" ] || [ "${{ inputs.target }}" = "both" ]; then
             if [ -n "$VER" ]; then
