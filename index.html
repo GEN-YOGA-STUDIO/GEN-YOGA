@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="application-version" content="18.21" />
+    <meta name="application-version" content="18.22" />
     <meta name="description"
         content="GEN Yoga en Albacete: clases de yoga, bienestar integral y consultas guiadas por profesionales." />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.21" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.21" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.22" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.22" />
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>GEN Yoga | Studio</title>
@@ -76,12 +76,12 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="preconnect" href="https://jkjifmrrlyncuwpjhxvk.supabase.co" crossorigin />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
-    <script src="i18n.js?v=18.21"></script>
-    <script src="capacitor-bridge.js?v=18.21" defer></script>
-    <script src="interactions.js?v=18.21" defer></script>
+    <script src="i18n.js?v=18.22"></script>
+    <script src="capacitor-bridge.js?v=18.22" defer></script>
+    <script src="interactions.js?v=18.22" defer></script>
     <link rel="preload" as="image" href="img/logo1.webp" fetchpriority="high" />
 
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.21" />
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.22" />
 
     <style>
         @media (max-height: 820px) {
@@ -781,6 +781,29 @@
             border: 0;
         }
         .gy-player-media iframe { pointer-events: none; }
+        /* v18.22: si el WebView bloquea el play programático (iOS/Android exigen
+           gesto real), se cede el toque al reproductor de YouTube para arrancar
+           y se recupera la interfaz GEN en cuanto empieza a reproducir. */
+        .gy-player--gesture .gy-player-media iframe { pointer-events: auto; }
+        .gy-player-gesture-hint {
+            position: absolute;
+            left: 50%;
+            top: 14px;
+            transform: translateX(-50%);
+            z-index: 5;
+            max-width: 92%;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.78);
+            border: 1px solid rgba(217, 189, 131, 0.55);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.35;
+            text-align: center;
+            pointer-events: none;
+        }
+        .gy-player-gesture-hint.is-hidden { display: none; }
         .gy-player-top {
             position: absolute;
             top: 0;
@@ -1564,7 +1587,7 @@
                             Política de privacidad
                         </a>
                     </div>
-                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.21.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.22.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </div>
@@ -1664,7 +1687,7 @@
                             class="hover:text-sand transition underline decoration-transparent hover:decoration-sand inline-flex items-center py-2 min-h-[44px]"
                             data-i18n="footer_privacy">Política de privacidad</a>
                     </div>
-                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.21.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.22.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </footer>
@@ -3647,6 +3670,11 @@
             };
 
             window.__handleNativeBack = function() {
+                // v18.22: el botón atrás primero cierra el reproductor de Clases
+                // Online (y su pantalla completa), sin perder el minuto visto.
+                if (typeof window.__cerrarReproductorOnlineVisible === 'function' && window.__cerrarReproductorOnlineVisible()) {
+                    return true;
+                }
                 const deleteSheet = document.getElementById('native-delete-sheet');
                 if (deleteSheet && deleteSheet.classList.contains('open')) {
                     closeNativeDeleteSheet();
@@ -3898,6 +3926,13 @@
                 const container = document.getElementById('native-app-content');
                 if (!container) return;
 
+                // v18.22: el reproductor de Clases Online vive dentro de esta
+                // pantalla; al repintar se conserva el que estaba abierto (con
+                // su minuto) en vez de dejarlo huérfano consumiendo memoria.
+                const onlineAbiertos = (typeof window.__reproductoresOnlineAbiertos === 'function')
+                    ? window.__reproductoresOnlineAbiertos()
+                    : [];
+
                 const prevScrollTop = container.scrollTop || 0;
                 const formSnapshot = (!currentUser && currentTab === 'perfil') ? captureNativeFormState(container) : null;
 
@@ -3923,12 +3958,20 @@
                         cargarFarmaciaPosts();
                         break;
                     case 'clases-online':
+                        // v18.22: la comprobación de acceso se hace UNA vez por
+                        // apertura de pantalla. Antes se encadenaba
+                        // render -> comprobar -> render -> comprobar... en bucle
+                        // infinito (con una RPC por vuelta), que congelaba la app
+                        // y destruía el reproductor en cada vuelta.
                         container.innerHTML = renderClasesOnlineScreen();
                         if (currentUser) {
-                            comprobarAccesoClasesOnline().then(() => {
-                                if (window.currentTab === 'clases-online') renderCurrentScreen();
-                                if (puedeVerOnline) cargarClasesOnline();
-                            });
+                            if (puedeVerOnline === null) {
+                                comprobarAccesoClasesOnline().then(() => {
+                                    if (window.currentTab === 'clases-online') renderCurrentScreen();
+                                });
+                            } else if (puedeVerOnline) {
+                                cargarClasesOnline();
+                            }
                         }
                         break;
                     case 'perfil':
@@ -3943,6 +3986,17 @@
                 }
                 if (prevScrollTop > 0) {
                     container.scrollTop = prevScrollTop;
+                }
+
+                // Restaurar (o limpiar) los reproductores de la pantalla anterior.
+                if (onlineAbiertos.length) {
+                    if (currentTab === 'clases-online' && typeof window.__reanudarReproductorOnline === 'function') {
+                        onlineAbiertos.forEach(function (abierto) {
+                            window.__reanudarReproductorOnline(abierto.claseId, abierto.tiempo, abierto.reproduciendo);
+                        });
+                    } else if (typeof window.__cerrarReproductoresOnline === 'function') {
+                        window.__cerrarReproductoresOnline();
+                    }
                 }
             }
 
@@ -5547,6 +5601,17 @@
                     gyMostrarErrorOnline(claseId);
                 } else if (datos.evt === 'ready') {
                     estado.relayListo = true;
+                    // v18.22: si el reproductor se remontó tras un repintado,
+                    // retoma el minuto que tenía y el estado de reproducción.
+                    if (estado.reanudarEn > 0) {
+                        gyEnviarRelay(estado, { cmd: 'seek', seconds: estado.reanudarEn });
+                        estado.tiempo = estado.reanudarEn;
+                        estado.reanudarEn = 0;
+                    }
+                    if (estado.reanudarAutoplay) {
+                        estado.reanudarAutoplay = false;
+                        gyEnviarRelay(estado, { cmd: 'play' });
+                    }
                 }
             }
             if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -5576,6 +5641,8 @@
                     estado.reproduciendo = true;
                     estado.terminado = false;
                     clearTimeout(estado.timerError);
+                    clearTimeout(estado.timerGesto);
+                    gyPintarGestoOnline(claseId, false);
                     gyOcultarPortadaOnline(claseId);
                     gyMostrarCargandoOnline(claseId, false);
                     gyOcultarErrorOnline(claseId);
@@ -5693,6 +5760,16 @@
                 if (estado) clearTimeout(estado.timerControles);
             }
 
+            // v18.22: respaldo cuando el WebView exige un gesto real del usuario
+            // para arrancar el vídeo (play programático bloqueado).
+            function gyPintarGestoOnline(claseId, mostrar) {
+                const cont = document.getElementById('online-player-' + claseId);
+                const jugador = cont && cont.querySelector('.gy-player');
+                const pista = cont && cont.querySelector('[data-gesture]');
+                if (jugador) jugador.classList.toggle('gy-player--gesture', !!mostrar);
+                if (pista) pista.classList.toggle('is-hidden', !mostrar);
+            }
+
             function gyCrearIframeOnline(claseId) {
                 const estado = gyEstadoOnline(claseId);
                 const cont = document.getElementById('online-player-' + claseId);
@@ -5744,6 +5821,16 @@
                         gyMostrarErrorOnline(claseId);
                     }
                 }, 15000);
+                // Si a los 6 s el vídeo sigue sin arrancar, se cede el toque al
+                // reproductor de YouTube (único camino fiable en iOS/Android).
+                clearTimeout(estado.timerGesto);
+                estado.timerGesto = setTimeout(function () {
+                    if (gyEstadoOnline(claseId) !== estado) return;
+                    if (!estado.reproduciendo && [1, 3].indexOf(estado.estadoYt) === -1) {
+                        gyMostrarCargandoOnline(claseId, false);
+                        gyPintarGestoOnline(claseId, true);
+                    }
+                }, 6000);
             }
 
             function gyReintentarOnline(claseId) {
@@ -5820,6 +5907,9 @@
                     if (previo && previo.iframe && document.body.contains(previo.iframe)) return;
                     window.cerrarReproductorOnline(claseId);
                 }
+                // La limpieza del reproductor anterior oculta el contenedor;
+                // al remontar debe volver a mostrarse.
+                cont.classList.remove('hidden');
                 const vertical = cont.dataset.orientacion === 'vertical';
                 const titulo = cont.dataset.titulo || '';
                 const profe = cont.dataset.profe || '';
@@ -5841,13 +5931,17 @@
                     listo: false,
                     terminado: false,
                     timerError: null,
-                    timerControles: null
+                    timerControles: null,
+                    timerGesto: null,
+                    reanudarEn: 0,
+                    reanudarAutoplay: false
                 };
                 gyOnlinePlayers.set(claseId, estado);
                 cont.innerHTML = `
                     <div class="gy-player ${vertical ? 'gy-player--vertical' : ''}" data-clase="${escapeHtmlNat(claseId)}">
                         <div class="gy-player-stage">
                             <div class="gy-player-media"></div>
+                            <div class="gy-player-gesture-hint is-hidden" data-gesture>${escapeHtmlNat(getNativeLang() === 'en' ? 'Tap ▶ on the video to start' : 'Toca ▶ en el vídeo para empezar')}</div>
                             <div class="gy-player-top">
                                 <span class="gy-player-brand">GEN YOGA</span>
                                 <span class="gy-player-top-title">${escapeHtmlNat(titulo)}</span>
@@ -5931,6 +6025,7 @@
                 if (estado) {
                     clearTimeout(estado.timerError);
                     clearTimeout(estado.timerControles);
+                    clearTimeout(estado.timerGesto);
                     clearInterval(estado.timerProgreso);
                     if (estado.iframe) {
                         gyCmdOnline(estado, 'stopVideo');
@@ -5952,6 +6047,45 @@
                 Array.from(gyOnlinePlayers.keys()).forEach(function (claseId) {
                     window.cerrarReproductorOnline(claseId);
                 });
+            };
+
+            // v18.22: estado de los reproductores visibles para poder remontarlos
+            // tras un repintado de la pantalla sin perder el minuto visto.
+            window.__reproductoresOnlineAbiertos = function () {
+                const abiertos = [];
+                gyOnlinePlayers.forEach(function (estado) {
+                    const cont = document.getElementById('online-player-' + estado.claseId);
+                    if (cont && !cont.classList.contains('hidden')) {
+                        abiertos.push({ claseId: estado.claseId, tiempo: estado.tiempo || 0, reproduciendo: !!estado.reproduciendo });
+                    }
+                });
+                return abiertos;
+            };
+
+            window.__reanudarReproductorOnline = function (claseId, tiempo, reproduciendo) {
+                claseId = String(claseId || '');
+                const cont = document.getElementById('online-player-' + claseId);
+                if (!cont) return;
+                cont.classList.remove('hidden');
+                gyMontarOnline(cont);
+                const estado = gyEstadoOnline(claseId);
+                if (!estado) return;
+                estado.reanudarEn = Math.max(0, Number(tiempo) || 0);
+                estado.reanudarAutoplay = !!reproduciendo;
+                if (reproduciendo) gyReproducirOnline(claseId);
+            };
+
+            // Cierra el reproductor visible (y su pantalla completa) con el botón atrás.
+            window.__cerrarReproductorOnlineVisible = function () {
+                let cerrado = false;
+                Array.from(gyOnlinePlayers.keys()).forEach(function (claseId) {
+                    const cont = document.getElementById('online-player-' + claseId);
+                    if (cont && !cont.classList.contains('hidden')) {
+                        window.cerrarReproductorOnline(claseId);
+                        cerrado = true;
+                    }
+                });
+                return cerrado;
             };
 
             // PANTALLA DE FARMACIA Q19 (página interna de la app, contenido editable)
@@ -7158,7 +7292,7 @@
         })();
 
     </script>
-    <script src="version-badge.js?v=18.21" defer></script>
+    <script src="version-badge.js?v=18.22" defer></script>
 </body>
 
 </html>

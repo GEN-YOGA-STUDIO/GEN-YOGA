@@ -62,7 +62,8 @@ function fetchJson(url) {
 function endpointAlive(url) {
   return new Promise((resolve) => {
     const req = https.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 15000 }, (res) => {
-      resolve(res.statusCode === 401 || res.statusCode === 400 || res.statusCode === 200);
+      // 422 = el servidor respondió y validó el cuerpo vacío (p. ej. Stripe): alcanzable.
+      resolve([200, 400, 401, 403, 422].includes(res.statusCode));
     });
     req.on('error', () => resolve(false));
     req.on('timeout', () => {
@@ -71,6 +72,73 @@ function endpointAlive(url) {
     });
     req.end('{}');
   });
+}
+
+// El `opencode` del PATH puede ser el CLI 1.x de npm, incompatible con la DB
+// v2 de la app desktop ("Database is not empty and has no session table").
+// Para gestionar OAuth hay que usar el CLI v2 que trae la propia app desktop.
+function findDesktopCli() {
+  if (!IS_WIN) return null;
+  const appData = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
+  const cliRoot = path.join(appData, 'ai.opencode.desktop', 'cli');
+  try {
+    const versions = fs
+      .readdirSync(cliRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (const v of versions) {
+      const exe = path.join(cliRoot, v, 'opencode-cli.exe');
+      if (fs.existsSync(exe)) return exe;
+    }
+  } catch {}
+  return null;
+}
+
+function resolveMcpCli() {
+  const desktop = findDesktopCli();
+  if (desktop) return desktop;
+  const v = sh('opencode --version');
+  const major = v.ok ? Number((v.out.match(/(\d+)\.\d+\.\d+/) || [])[1]) : NaN;
+  return Number.isFinite(major) && major >= 2 ? 'opencode' : null;
+}
+
+function runMcpList(cli) {
+  const r = spawnSync(cli, ['mcp', 'list'], { encoding: 'utf8', timeout: 120000 });
+  return `${r.stdout || ''}\n${r.stderr || ''}`;
+}
+
+function runMcpLogout(cli, name) {
+  const r = spawnSync(cli, ['mcp', 'logout', name], { encoding: 'utf8', timeout: 60000 });
+  return r.status === 0;
+}
+
+// Estado OAuth real de un servidor remoto según `mcp list`. Si está en
+// "failed" (p. ej. refresh token ya inexistente en el servidor: Supabase
+// responde 404 "No such refresh token found" y OpenCode lo muestra como
+// server_error/temporarily_unavailable), reparación = borrar la credencial
+// muerta y pedir 1 clic OAuth en /mcps. En --check no se toca nada.
+function reportOauthStatus(cli, name) {
+  const label = `${name} OAuth`;
+  const listOut = runMcpList(cli);
+  const line = (listOut.match(new RegExp(`^[^\\n]*\\b${name}\\b[^\\n]*$`, 'm')) || [''])[0].trim();
+  if (/connected/.test(line) && !/failed|needs/.test(line)) {
+    ok(label, line.replace(/^[^\w]*/, ''));
+  } else if (/needs authentication/.test(line)) {
+    warn(label, `sin sesión: /mcps → ${name} → iniciar sesión (navegador)`);
+  } else if (/failed/.test(line)) {
+    if (CHECK_ONLY) {
+      warn(label, `credencial rechazada (${line}); se borraría con ejecución completa y luego /mcps → iniciar sesión`);
+    } else if (runMcpLogout(cli, name)) {
+      warn(label, `credencial muerta eliminada; inicia sesión en /mcps → ${name} (navegador)`);
+    } else {
+      bad(label, `${line}; borra la credencial con: "${cli}" mcp logout ${name}`);
+    }
+  } else if (line) {
+    warn(label, line);
+  } else {
+    warn(label, 'no aparece en `mcp list`; revisa la config del paso 5');
+  }
 }
 
 console.log('\n🔌 SETUP-MCP: autoconexión de MCPs\n');
@@ -191,8 +259,16 @@ for (const { file, command } of targets) {
 
 // 6. Verificación extremo a extremo
 console.log('\n--- 6. Verificación ---');
-(await endpointAlive('https://mcp.supabase.com/mcp')) ? ok('supabase remoto alcanzable', 'falta 1 clic OAuth en /mcps') : bad('supabase remoto', 'revisa red/proxy');
-(await endpointAlive('https://mcp.stripe.com/')) ? ok('stripe remoto alcanzable', 'falta 1 clic OAuth en /mcps') : bad('stripe remoto', 'revisa red/proxy');
+// Estado real de la sesión OAuth (no solo que el endpoint responda).
+const mcpCli = resolveMcpCli();
+if (!mcpCli) {
+  warn('OAuth remoto', 'sin CLI v2 localizado (app desktop); usa /mcps → supabase/stripe → iniciar sesión');
+} else {
+  reportOauthStatus(mcpCli, 'supabase');
+  reportOauthStatus(mcpCli, 'stripe');
+}
+(await endpointAlive('https://mcp.supabase.com/mcp')) ? ok('supabase remoto alcanzable', 'endpoint responde (401 sin token es correcto)') : bad('supabase remoto', 'revisa red/proxy');
+(await endpointAlive('https://mcp.stripe.com/')) ? ok('stripe remoto alcanzable', 'endpoint responde (401/422 sin token es correcto)') : bad('stripe remoto', 'revisa red/proxy');
 (await endpointAlive('https://mcp.context7.com/mcp')) ? ok('context7 remoto alcanzable', 'sin login') : bad('context7 remoto', 'revisa red/proxy');
 if (fs.existsSync(exePath)) {
   const h = sh(`"${exePath}" --help`);

@@ -4,12 +4,12 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="application-version" content="18.21" />
+    <meta name="application-version" content="18.22" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.21" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.21" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.22" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.22" />
     <title>GEN Yoga · Reproductor</title>
     <style>
         html,
@@ -113,7 +113,7 @@
                             duration: Number(reproductor.getDuration()) || 0
                         });
                     } catch (_) { }
-                }, 500);
+                }, 1000);
             }
 
             function crearReproductor(videoId, autoplay) {
@@ -145,7 +145,12 @@
                             iv_load_policy: 3,
                             disablekb: 1,
                             fs: 0,
-                            controls: 0,
+                            // v18.22: los controles de YouTube existen como
+                            // respaldo para arrancar con un gesto real cuando
+                            // el WebView bloquea el play programático; la app
+                            // los tapa con su interfaz y solo cede el toque en
+                            // ese caso (gy-player--gesture).
+                            controls: 1,
                             autoplay: 1,
                             enablejsapi: 1,
                             origin: window.location.origin

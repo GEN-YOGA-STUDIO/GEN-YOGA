@@ -17,6 +17,13 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.11.0 (Build 298) — 16 dic 2026 · Nueva funcionalidad
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Clases Online estabilizadas: se elimina el bucle de repintado que congelaba la app al abrir la pantalla (comprobación de acceso repetida en cada render), el reproductor conserva el minuto visto al repintarse, el botón atrás cierra primero el vídeo y, si el WebView bloquea el play automático, se cede el toque al reproductor de YouTube para arrancar con un gesto real. Nueva versión nativa 18.11 porque Google Play ya usó el versionCode 297 y App Store cerró el tren 18.10.
+- **Build:** #298 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
 ## v18.10.0 (Build 297) — 11 dic 2026 · Nueva funcionalidad
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).
