@@ -192,8 +192,16 @@ async function play() {
   // Los tracks/listings se leen dentro de un edit (no hay GET standalone en v3).
   const edit = await api('POST', `/applications/${PKG}/edits`, {});
   log(`  Edit abierto: ${edit.id}`);
-  const prod = await api('GET', `/applications/${PKG}/edits/${edit.id}/tracks/production`).catch((e) => { log('  (sin lectura de track:', String(e.message).slice(0, 160), ')'); return null; });
-  if (prod?.releases) for (const rel of prod.releases) log(`  Release producción: versionCodes=${JSON.stringify(rel.versionCodes)} status=${rel.status} name=${rel.name || ''}`);
+  for (const tr of ['production', 'internal']) {
+    const t = await api('GET', `/applications/${PKG}/edits/${edit.id}/tracks/${tr}`).catch(() => null);
+    if (t?.releases) for (const rel of t.releases) log(`  Release ${tr}: versionCodes=${JSON.stringify(rel.versionCodes)} status=${rel.status} name=${rel.name || ''}`);
+  }
+  const PROMOTE = args.includes('--promote-production');
+  if (PROMOTE && !DRY) {
+    const vc = get('version-code', '299');
+    await api('PUT', `/applications/${PKG}/edits/${edit.id}/tracks/production`, { releases: [{ versionCodes: [vc], status: 'completed' }] });
+    log(`  ✅ versionCode ${vc} promovido a producción dentro de este edit`);
+  }
   if (DRY) {
     const cur = await api('GET', `/applications/${PKG}/edits/${edit.id}/listings/es-ES`).catch(() => null);
     if (cur) log(`  Listing es-ES actual: title="${cur.title}" short="${(cur.shortDescription || '').slice(0, 60)}"`);
