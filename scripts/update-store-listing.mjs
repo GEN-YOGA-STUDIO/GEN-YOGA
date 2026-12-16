@@ -189,18 +189,16 @@ async function play() {
   };
 
   log(`\n▶️ Google Play — ficha gen.yoga.app${DRY ? ' (DRY-RUN)' : ''}`);
-  // Estado actual (lectura siempre)
-  try {
-    const prod = await api('GET', `/applications/${PKG}/edits?` ).catch(() => null);
-  } catch {}
-  let edit = null;
-  if (!DRY) {
-    edit = await api('POST', `/applications/${PKG}/edits`, {});
-    log(`  Edit abierto: ${edit.id}`);
-  } else {
-    const tracks = await api('GET', `/applications/${PKG}/tracks/production`).catch((e) => { log('  (sin lectura de track:', String(e.message).slice(0, 160), ')'); return null; });
-    if (tracks?.releases) for (const rel of tracks.releases) log(`  Release producción: versionCodes=${JSON.stringify(rel.versionCodes)} status=${rel.status} name=${rel.name || ''}`);
-    log('  🧪 [dry-run] se abriría un edit, se actualizarían listings/imágenes y se confirmaría');
+  // Los tracks/listings se leen dentro de un edit (no hay GET standalone en v3).
+  const edit = await api('POST', `/applications/${PKG}/edits`, {});
+  log(`  Edit abierto: ${edit.id}`);
+  const prod = await api('GET', `/applications/${PKG}/edits/${edit.id}/tracks/production`).catch((e) => { log('  (sin lectura de track:', String(e.message).slice(0, 160), ')'); return null; });
+  if (prod?.releases) for (const rel of prod.releases) log(`  Release producción: versionCodes=${JSON.stringify(rel.versionCodes)} status=${rel.status} name=${rel.name || ''}`);
+  if (DRY) {
+    const cur = await api('GET', `/applications/${PKG}/edits/${edit.id}/listings/es-ES`).catch(() => null);
+    if (cur) log(`  Listing es-ES actual: title="${cur.title}" short="${(cur.shortDescription || '').slice(0, 60)}"`);
+    await api('DELETE', `/applications/${PKG}/edits/${edit.id}`).catch(() => {});
+    log('  🧪 [dry-run] edit descartado sin cambios');
     return;
   }
 
@@ -219,8 +217,6 @@ async function play() {
   }
   await api('POST', `/applications/${PKG}/edits/${edit.id}:commit`, {});
   log('\n🎉 Play: edit confirmado. La ficha pasa a revisión de Google y se publica al aprobarse.');
-  const tracks = await api('GET', `/applications/${PKG}/tracks/production`).catch(() => null);
-  if (tracks?.releases) for (const rel of tracks.releases) log(`  Release producción: versionCodes=${JSON.stringify(rel.versionCodes)} status=${rel.status} name=${rel.name || ''}`);
 }
 
 if (TARGET === 'apple') await apple(); else await play();
