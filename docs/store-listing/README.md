@@ -33,5 +33,7 @@ En CI: workflow **"Actualizar ficha de tienda"** (`store-listing.yml`, dispatch 
 
 ## Estado a 16 dic 2026
 
-- **Apple:** la versión **18.11 (build 298)** está `WAITING_FOR_REVIEW` (enviada el 16 dic) con la ficha antigua. La ficha nueva va en la **18.12 (build 299, ya VALID en ASC)**: al quedar libre el hueco de revisión —cuando Apple apruebe/rechace la 18.11—, ejecutar `submit-testflight.mjs --version 18.12 --build 299` (o el workflow «Submit iOS to Review (auto)») para asociar el build y enviar a revisión.
-- **Google Play:** ficha en vivo de la 18.8; la actualización de textos/capturas se sube con un edit de listing independiente del binario (las releases 18.11/18.12 ya se subieron a producción vía `deploy-android.yml`).
+- **Apple:** la versión **18.11 (build 298)** está `WAITING_FOR_REVIEW` (enviada el 16 dic) con la ficha antigua. Apple **no permite crear la versión 18.12** mientras tanto (409 `ENTITY_ERROR.RELATIONSHIP.INVALID`). En cuanto la 18.11 salga de revisión, ejecutar en orden:
+  1. `node scripts/update-store-listing.mjs apple --version 18.12` (crea versión, textos ES/EN y sube los 3 sets × 2 idiomas).
+  2. `node scripts/submit-testflight.mjs --version 18.12 --build 299 --whats-new "…"` (o el workflow «Submit iOS to Review (auto)») para asociar el build 299 (ya VALID) y enviar a revisión.
+- **Google Play:** ✅ ficha nueva aplicada el 16 dic (listings es-ES/en-US, 5 capturas por idioma y feature graphic) y **binario 18.12 (299) promovido de internal a producción** en el mismo edit. Todo queda en revisión de Google; la ficha pública cambiará al aprobarse (la producción tenía la 18.8/293).
