@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.28.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Gestión de bonos: mostrar las clases restantes reales de cada bono de 30 días (Eulalia: 3/4 tras consumir la clase del 15 dic) (ámbito: bonos)
+- **Validación:** npm test
+- **Tag:** `v18.28`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.28.0.md`
+
 ## v18.27.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Apps 18.12 (build 299) con el reproductor de Clases Online corregido y la gestión de la suscripción desde el perfil (ámbito: apps)
