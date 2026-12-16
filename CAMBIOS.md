@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.28.1 — 16 dic 2026 · Incidencia
+
+- **Descripción:** Revisión general: suscripción tolerante a ids obsoletos y sin contar canceladas, checkout del Bono Inicial valida su suscripción y el análisis económico usa días de Madrid (ámbito: dashboard)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.28.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.28.1.md`
+
 ## v18.28.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Gestión de bonos: mostrar las clases restantes reales de cada bono de 30 días (Eulalia: 3/4 tras consumir la clase del 15 dic) (ámbito: bonos)

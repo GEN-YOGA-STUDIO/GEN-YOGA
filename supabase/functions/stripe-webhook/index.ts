@@ -85,6 +85,7 @@ serve(async (req) => {
       let subscription: Stripe.Subscription | null = null
       const subscriptionId = stripeObjectId(session.subscription)
       const isSubscriptionPlan =
+        purchase.purchaseType === PURCHASE_TYPES.BONO_INICIAL ||
         purchase.purchaseType === PURCHASE_TYPES.BONO_MENSUAL ||
         purchase.purchaseType === PURCHASE_TYPES.BONO_ILIMITADO
       if (subscriptionId && isSubscriptionPlan) {

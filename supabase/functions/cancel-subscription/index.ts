@@ -140,11 +140,20 @@ serve(async (req) => {
 
     const savedSubscriptionId = stripeObjectId(profile.stripe_subscription_id)
     if (savedSubscriptionId && /^sub_[A-Za-z0-9]+$/.test(savedSubscriptionId) && !candidates.has(savedSubscriptionId)) {
-      collect(await stripe.subscriptions.retrieve(savedSubscriptionId))
+      // Un id obsoleto guardado en el perfil no debe romper la consulta.
+      try {
+        collect(await stripe.subscriptions.retrieve(savedSubscriptionId))
+      } catch (_) {
+        console.warn('Suscripción guardada en el perfil no encontrada en Stripe:', savedSubscriptionId)
+      }
     }
 
+    // Solo suscripciones vivas: una ya cancelada o expirada no es una
+    // renovación activa y no debe ofrecerse como «cancelable».
+    const TERMINATED_STATUSES = new Set(['canceled', 'incomplete_expired'])
     const owned = [...candidates.values()].filter((subscription) =>
-      isOwnedMembershipSubscription(subscription, user!.id),
+      isOwnedMembershipSubscription(subscription, user!.id) &&
+      !TERMINATED_STATUSES.has(subscription.status),
     )
 
     // Sin suscripción recurrente: nada que cancelar. Es el caso normal de
