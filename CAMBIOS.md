@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.20.1 — 16 dic 2026 · Incidencia
+
+- **Descripción:** La renovación cobrada en Stripe entrega el bono del nuevo ciclo también en el Ilimitado y sin duplicar periodos (ámbito: bonos)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.20.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.20.1.md`
+
 ## v18.20.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Cancelar o reactivar la renovación automática de Stripe desde el perfil y crear el periodo solo con el pago confirmado (ámbito: perfil)

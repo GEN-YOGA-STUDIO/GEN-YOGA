@@ -185,6 +185,12 @@ requireText(subscriptionPlanMigration, 'p_purchase_type text', 'Migración sync 
 requireText(subscriptionPlanMigration, "p_event_type = 'invoice.paid'", 'Migración sync por plan: periodo solo con invoice.paid');
 requireText(subscriptionPlanMigration, 'insert into public.monthly_membership_periods', 'Migración sync por plan: la renovación pagada crea el periodo');
 requireText(subscriptionPlanMigration, "p_purchase_type = 'bono_ilimitado'", 'Migración sync por plan: flag legacy solo para el Ilimitado');
+const subscriptionRenewalMigration = await read('supabase/migrations/202612160002_sincronizar_renovacion_ilimitado.sql');
+requireText(subscriptionRenewalMigration, 'insert into public.unlimited_membership_periods', 'Renovación Ilimitado: el cobro crea el periodo (v18.20.1)');
+requireText(subscriptionRenewalMigration, 'on conflict (user_id, membership_month) do update', 'Renovación Ilimitado: sin duplicar el ciclo del checkout (v18.20.1)');
+requireText(subscriptionRenewalMigration, 'insert into public.bonos_clases_especiales', 'Renovación Ilimitado: clase especial del nuevo mes (v18.20.1)');
+requireText(subscriptionRenewalMigration, "p_event_type = 'invoice.paid' and p_entitled", 'Renovación: solo con el cobro confirmado por Stripe (v18.20.1)');
+requireText(subscriptionRenewalMigration, "extract(epoch from (p_period_end - p_period_start)) / 2", 'Renovación Inicial/Mensual: guarda anti-duplicado por solape (v18.20.1)');
 requireText(cancelSubscription, 'getAuthenticatedUser(req, supabase, true)', 'Cancelación de suscripción: JWT obligatorio (v18.20)');
 requireText(cancelSubscription, 'cancel_at_period_end: desiredCancelAtPeriodEnd', 'Cancelación de suscripción: al final del periodo pagado (v18.20)');
 requireText(cancelSubscription, 'stripe.subscriptions.update', 'Cancelación de suscripción: se comunica con Stripe (v18.20)');

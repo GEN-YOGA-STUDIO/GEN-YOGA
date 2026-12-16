@@ -64,9 +64,15 @@ Edge Function `cancel-subscription`:
   está pagado hasta su caducidad y no habrá cargos futuros.
 - La elegibilidad tras una renovación recurrente depende de Stripe, no de un
   calendario local: solo un `invoice.paid` crea el periodo del nuevo ciclo
-  (`stripe_sync_subscription` con `p_purchase_type`, migración
-  `202612160001`). Un impago (`invoice.payment_failed`/`past_due`) no crea
-  ningún periodo: el acceso caduca en el `ends_at` del último periodo pagado.
+  (`stripe_sync_subscription` con `p_purchase_type`, migraciones
+  `202612160001` y `202612160002`). Para Inicial/Mensual crea la fila en
+  `monthly_membership_periods` (con guarda de solape para no duplicar el
+  primer ciclo del checkout); para Ilimitado crea la fila en
+  `unlimited_membership_periods` (`checkout_session_id` NULL) y la clase
+  especial del nuevo mes. Un impago (`invoice.payment_failed`/`past_due`)
+  no crea ningún periodo: el acceso caduca en el `ends_at` del último
+  periodo pagado. Si la suscripción se cancela al final del periodo, Stripe
+  no emite el `invoice.paid` del ciclo siguiente y no se entrega bono nuevo.
 - Al cancelar en Stripe llega `customer.subscription.updated` con
   `cancel_at_period_end=true` (se conserva el acceso hasta el fin del
   periodo) y después `customer.subscription.deleted`; GenYoga sincroniza
