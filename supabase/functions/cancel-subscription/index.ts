@@ -73,9 +73,12 @@ serve(async (req) => {
     }
 
     const action = String(body.action || 'cancel_at_period_end').trim()
-    if (action !== 'cancel_at_period_end' && action !== 'reactivate') {
+    if (action !== 'cancel_at_period_end' && action !== 'reactivate' && action !== 'status') {
       throw new HttpError(400, 'Acción no válida.')
     }
+    // v18.23: 'status' es solo lectura: descubre suscripciones recurrentes
+    // reales aunque el perfil no las tenga sincronizadas todavía.
+    const soloConsulta = action === 'status'
     const desiredCancelAtPeriodEnd = action === 'cancel_at_period_end'
 
     // Idempotencia por gesto del usuario (el cliente manda un UUID nuevo en
@@ -160,11 +163,11 @@ serve(async (req) => {
     const changed: Stripe.Subscription[] = []
     const results = await Promise.all(
       owned.map(async (subscription) => {
-        const actionable = desiredCancelAtPeriodEnd
+        const actionable = !soloConsulta && (desiredCancelAtPeriodEnd
           ? CANCELLABLE_STATUSES.has(subscription.status) && !subscription.cancel_at_period_end
           : REACTIVATABLE_STATUSES.has(subscription.status) &&
             subscription.cancel_at_period_end &&
-            (subscription.current_period_end || 0) > nowSeconds
+            (subscription.current_period_end || 0) > nowSeconds)
 
         let current = subscription
         if (actionable) {
@@ -206,7 +209,7 @@ serve(async (req) => {
       results
         .map((result) => result.current)
         .sort((a, b) => (b.current_period_end || 0) - (a.current_period_end || 0))[0]
-    if (primary) {
+    if (primary && !soloConsulta) {
       try {
         const { error: syncError } = await supabase
           .from('profiles')

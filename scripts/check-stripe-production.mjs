@@ -196,6 +196,8 @@ requireText(cancelSubscription, 'cancel_at_period_end: desiredCancelAtPeriodEnd'
 requireText(cancelSubscription, 'stripe.subscriptions.update', 'Cancelación de suscripción: se comunica con Stripe (v18.20)');
 requireText(cancelSubscription, "metadata.app_user_id === userId", 'Cancelación de suscripción: solo suscripciones propias (v18.20)');
 requireText(cancelSubscription, 'hasRecurringSubscription: false', 'Cancelación de suscripción: bonos de pago único sin cargos (v18.20)');
+requireText(cancelSubscription, 'soloConsulta', 'Cancelación de suscripción: consulta de estado sin cambios (v18.23)');
+requireText(cancelSubscription, "action !== 'status'", 'Cancelación de suscripción: acción status aceptada (v18.23)');
 forbid(cancelSubscription, /subscriptions\.cancel\(/, 'Cancelación de suscripción: nunca inmediata, siempre al final del periodo (v18.20)');
 requireBefore(webhook, 'constructEventAsync(', 'getValidatedCatalog(stripe, config)', 'Firma antes que catálogo (M10)');
 requireText(webhook, "event.type === 'charge.refunded'", 'Anulación automática por reembolso (S1)');

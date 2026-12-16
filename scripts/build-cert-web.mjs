@@ -1535,6 +1535,99 @@ for (const file of htmls) {
       }
     }
 
+    // 5) v18.23: simular la cancelación/reactivación de la renovación.
+    // En producción la hace la Edge Function cancel-subscription contra
+    // Stripe LIVE; en cert se marca en la BD de certificación para poder
+    // ver el flujo completo desde el perfil sin ningún cargo real.
+    if (url.indexOf('/functions/v1/cancel-subscription') !== -1) {
+      var subBody = {};
+      try {
+        if (init && init.body) subBody = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
+      } catch (_) {}
+      var subAction = String((subBody && subBody.action) || 'cancel_at_period_end');
+      var authHeader = '';
+      try {
+        var subHeaders = (init && init.headers) || {};
+        authHeader = subHeaders.Authorization || subHeaders.authorization || '';
+      } catch (_) {}
+      var subUid = '';
+      try {
+        var jwtPart = String(authHeader).split('.')[1] || '';
+        var jwtJson = atob(jwtPart.replace(/-/g, '+').replace(/_/g, '/'));
+        subUid = JSON.parse(jwtJson).sub || '';
+      } catch (_) {}
+      var ahoraIso = encodeURIComponent(new Date().toISOString());
+      return fetch('${urlCert}/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        headers: { 'apikey': '${claveCert}', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'profesor@profesor.com', password: 'profesor' })
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (authSub) {
+        var hSub = {
+          'apikey': '${claveCert}',
+          'Authorization': 'Bearer ' + (authSub && authSub.access_token),
+          'Content-Type': 'application/json'
+        };
+        return Promise.all([
+          fetch('${urlCert}/rest/v1/profiles?id=eq.' + subUid + '&select=stripe_subscription_id,stripe_subscription_status,stripe_cancel_at_period_end,stripe_current_period_end', { headers: hSub }).then(function (r) { return r.json(); }),
+          fetch('${urlCert}/rest/v1/monthly_membership_periods?user_id=eq.' + subUid + '&ends_at=gt.' + ahoraIso + '&select=ends_at,plan_type&order=ends_at.desc&limit=1', { headers: hSub }).then(function (r) { return r.json(); }),
+          fetch('${urlCert}/rest/v1/unlimited_membership_periods?user_id=eq.' + subUid + '&ends_at=gt.' + ahoraIso + '&select=ends_at&order=ends_at.desc&limit=1', { headers: hSub }).then(function (r) { return r.json(); })
+        ]).then(function (partes) {
+          var profSub = (Array.isArray(partes[0]) && partes[0][0]) || {};
+          var finPeriodo = (Array.isArray(partes[1]) && partes[1][0] && partes[1][0].ends_at)
+            || (Array.isArray(partes[2]) && partes[2][0] && partes[2][0].ends_at) || null;
+          var tieneSub = !!profSub.stripe_subscription_id
+            || ['active', 'trialing', 'past_due'].indexOf(profSub.stripe_subscription_status) !== -1
+            || !!finPeriodo;
+          var finSimulado = profSub.stripe_current_period_end || finPeriodo;
+          var respuesta = function (extra) {
+            var base = {
+              ok: true,
+              action: subAction,
+              hasRecurringSubscription: tieneSub,
+              changed: false,
+              subscriptions: [],
+              access_until: finSimulado,
+              cert_simulado: true
+            };
+            Object.keys(extra || {}).forEach(function (k) { base[k] = extra[k]; });
+            if (tieneSub) {
+              base.subscriptions = [{
+                subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado',
+                purchase_type: 'bono_cert',
+                status: profSub.stripe_subscription_status || 'active',
+                cancel_at_period_end: !!profSub.stripe_cancel_at_period_end,
+                current_period_end: finSimulado
+              }];
+            }
+            return new Response(JSON.stringify(base), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          };
+          if (subAction === 'status') return respuesta({});
+          var parche = subAction === 'cancel_at_period_end'
+            ? {
+                stripe_cancel_at_period_end: true,
+                stripe_subscription_status: profSub.stripe_subscription_status || 'active',
+                stripe_subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado',
+                stripe_current_period_end: finSimulado
+              }
+            : { stripe_cancel_at_period_end: false };
+          return fetch('${urlCert}/rest/v1/profiles?id=eq.' + subUid, {
+            method: 'PATCH',
+            headers: hSub,
+            body: JSON.stringify(parche)
+          }).then(function () { return respuesta({ changed: true, hasRecurringSubscription: true }); });
+        });
+      })
+      .catch(function (errSub) {
+        console.warn('[cert-simulator] cancel-subscription simulado falló:', errSub);
+        return new Response(JSON.stringify({
+          ok: true, action: subAction, hasRecurringSubscription: subAction !== 'status',
+          changed: true, subscriptions: [], access_until: null, cert_simulado: true
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      });
+    }
+
     return originalFetch.apply(this, arguments);
   };
 })();
