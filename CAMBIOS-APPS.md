@@ -17,6 +17,13 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.12.0 (Build 299) — 16 dic 2026 · Nueva funcionalidad
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Incluye el reproductor de Clases Online estabilizado (fin del bucle de repintado que congelaba la app, conservación del minuto visto, cierre con el botón atrás, controles ±10 s, pantalla completa táctil y respaldo de gesto cuando el WebView bloquea el play automático) y la gestión de la suscripción desde Ajustes de Perfil (cancelar o reactivar la renovación de Stripe, consultando primero el estado real y conservando el periodo ya pagado).
+- **Build:** #299 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
 ## v18.11.0 (Build 298) — 16 dic 2026 · Nueva funcionalidad
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).
