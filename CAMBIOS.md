@@ -32,6 +32,10 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 - **Contabilidad B:** sin importe (0)
 - **Informe:** `docs/informes/v18.29.0.md`
 
+### 16 dic 2026 · Datos (sin cambio de versión web)
+
+- **Regularización de bonos recurrentes (mismo patrón que Eulalia)**: Eva María Martínez García (renovación de diciembre cobrada, pero su perfil mostraba bono inactivo y 0 clases restantes reales — le queda 1 de 8 en diciembre tras realinear su periodo a su ciclo de suscripción 01 06:46 → 01 06:46), Lisa Mullineux (suscripción mensual activa sin periodo de diciembre: creado desde la suscripción, 8/8 disponibles; además tiene su Bono Inicial agotado 4/4) y Helena Sánchez González (su renovación del 02 dic falló: suscripción `past_due` con 8 reintentos hasta el 15 dic; **no** se le ha creado periodo de diciembre porque no hay pago — conserva su pack de 4 con 2 clases). Causa raíz: `limpiar_meses_caducados` solo sincronizaba el perfil desde periodos ilimitados (18 perfiles con periodo vigente y flag en falso) y `stripe_sync_subscription` no creaba el periodo de renovación si no llegaba `invoice.paid` (las suscripciones migradas en lote el 03 nov solo registran `customer.subscription.updated`). Arreglo en la migración `202612161830_sincronizar_perfil_bono_mensual.sql` (aplicada en producción): purga/sincronización desde la unión de periodos vigentes, creación de periodo también por `subscription.updated` con derecho (un impago nunca crea periodo) y flags del perfil recalculados desde los periodos. Verificado tras aplicar: 0 perfiles desincronizados. **Acción para el estudio:** contactar con Helena para que actualice el método de pago en Stripe; si paga, el periodo de diciembre se crea solo.
+
 ## v18.28.2 — 16 dic 2026 · Incidencia
 
 - **Descripción:** Automatismos: la puerta de producción espera hasta 35 min a cert (antes 5, fallaba con cert en curso) y jerarquía de títulos a11y corregida en tarifas (M01/M04) (ámbito: ci)
