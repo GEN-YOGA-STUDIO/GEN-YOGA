@@ -362,6 +362,7 @@ async function syncSubscriptionEvent(
     p_period_start: unixSecondsToIso(subscription.current_period_start),
     p_period_end: unixSecondsToIso(subscription.current_period_end),
     p_cancel_at_period_end: subscription.cancel_at_period_end,
+    p_purchase_type: validated.purchaseType,
     p_entitled: entitled,
     p_livemode: true,
   })

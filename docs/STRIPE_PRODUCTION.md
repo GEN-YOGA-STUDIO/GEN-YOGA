@@ -47,6 +47,32 @@ consulta de nutrición o psicología.
 Configura también el Customer Portal en modo live si se va a ofrecer al cliente
 la consulta de sus facturas o la gestión de suscripciones antiguas.
 
+### Renovación automática y cancelación (v18.20)
+
+Los bonos actuales (Inicial, Mensual e Ilimitado) se compran como **pago
+único de 30 días**: al caducar no se hace ningún cargo automático. Lo único
+recurrente que puede existir en Stripe son suscripciones legacy (p. ej. el
+antiguo Bono Mensual de 90 €/mes). Para esas, `profile.html` ofrece cancelar
+—o reactivar— la renovación automática sin salir del perfil, mediante la
+Edge Function `cancel-subscription`:
+
+- La cancelación se hace con `cancel_at_period_end=true` en Stripe: **nunca
+  inmediata**. El usuario conserva el acceso hasta el final del periodo ya
+  pagado y a partir de ahí no hay más cargos.
+- Si el usuario no tiene ninguna suscripción recurrente, la función responde
+  `hasRecurringSubscription=false` y no toca nada: su bono de pago único ya
+  está pagado hasta su caducidad y no habrá cargos futuros.
+- La elegibilidad tras una renovación recurrente depende de Stripe, no de un
+  calendario local: solo un `invoice.paid` crea el periodo del nuevo ciclo
+  (`stripe_sync_subscription` con `p_purchase_type`, migración
+  `202612160001`). Un impago (`invoice.payment_failed`/`past_due`) no crea
+  ningún periodo: el acceso caduca en el `ends_at` del último periodo pagado.
+- Al cancelar en Stripe llega `customer.subscription.updated` con
+  `cancel_at_period_end=true` (se conserva el acceso hasta el fin del
+  periodo) y después `customer.subscription.deleted`; GenYoga sincroniza
+  `stripe_cancel_at_period_end`, `stripe_current_period_end` y el flag del
+  Ilimitado mediante esa misma RPC.
+
 ## 2. Configurar secretos en Supabase
 
 El proyecto enlazado es `jkjifmrrlyncuwpjhxvk`. En Supabase Dashboard abre
@@ -121,6 +147,7 @@ $stripeFunctions = @(
   'create-portal-session',
   'create-kiosk-user',
   'delete-account',
+  'cancel-subscription',
   'stripe-webhook'
 )
 foreach ($stripeFunction in $stripeFunctions) {

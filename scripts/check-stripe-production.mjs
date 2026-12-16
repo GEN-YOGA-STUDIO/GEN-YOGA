@@ -47,6 +47,7 @@ const functionPaths = [
   'supabase/functions/create-checkout-session/index.ts',
   'supabase/functions/create-portal-session/index.ts',
   'supabase/functions/get-checkout-session/index.ts',
+  'supabase/functions/cancel-subscription/index.ts',
   'supabase/functions/book-guest-class/index.ts',
   'supabase/functions/book-unlimited-guest/index.ts',
   'supabase/functions/stripe-webhook/index.ts',
@@ -55,7 +56,7 @@ const functionPaths = [
 
 const functionSources = await Promise.all(functionPaths.map(read));
 const allFunctions = functionSources.join('\n');
-const [shared, checkout, portal, getSession, guestBooking, unlimitedGuestBooking, webhook, deleteAccount] = functionSources;
+const [shared, checkout, portal, getSession, cancelSubscription, guestBooking, unlimitedGuestBooking, webhook, deleteAccount] = functionSources;
 const migration = await read('supabase/migrations/202607200001_stripe_production.sql');
 const consultationMigration = await read('supabase/migrations/202607210001_consultation_booking_integrity.sql');
 const balanceMigration = await read('supabase/migrations/202607210002_admin_balance_integrity.sql');
@@ -177,6 +178,19 @@ requireText(webhook, "supabase.rpc('stripe_fulfill_checkout'", 'Fulfillment ató
 requireText(webhook, "event.type === 'invoice.paid'", 'Renovaciones');
 requireText(webhook, 'parent?.subscription_details?.subscription', 'Compatibilidad Invoice Basil');
 requireText(webhook, "event.type === 'customer.subscription.deleted'", 'Cancelaciones');
+requireText(webhook, 'p_purchase_type: validated.purchaseType', 'Sync de suscripción por plan (v18.20)');
+requireText(shared, 'purchaseType: metadata.purchase_type', 'Tipo de compra devuelto al validar la suscripción (v18.20)');
+const subscriptionPlanMigration = await read('supabase/migrations/202612160001_stripe_sync_subscription_por_plan.sql');
+requireText(subscriptionPlanMigration, 'p_purchase_type text', 'Migración sync por plan: parámetro de plan');
+requireText(subscriptionPlanMigration, "p_event_type = 'invoice.paid'", 'Migración sync por plan: periodo solo con invoice.paid');
+requireText(subscriptionPlanMigration, 'insert into public.monthly_membership_periods', 'Migración sync por plan: la renovación pagada crea el periodo');
+requireText(subscriptionPlanMigration, "p_purchase_type = 'bono_ilimitado'", 'Migración sync por plan: flag legacy solo para el Ilimitado');
+requireText(cancelSubscription, 'getAuthenticatedUser(req, supabase, true)', 'Cancelación de suscripción: JWT obligatorio (v18.20)');
+requireText(cancelSubscription, 'cancel_at_period_end: desiredCancelAtPeriodEnd', 'Cancelación de suscripción: al final del periodo pagado (v18.20)');
+requireText(cancelSubscription, 'stripe.subscriptions.update', 'Cancelación de suscripción: se comunica con Stripe (v18.20)');
+requireText(cancelSubscription, "metadata.app_user_id === userId", 'Cancelación de suscripción: solo suscripciones propias (v18.20)');
+requireText(cancelSubscription, 'hasRecurringSubscription: false', 'Cancelación de suscripción: bonos de pago único sin cargos (v18.20)');
+forbid(cancelSubscription, /subscriptions\.cancel\(/, 'Cancelación de suscripción: nunca inmediata, siempre al final del periodo (v18.20)');
 requireBefore(webhook, 'constructEventAsync(', 'getValidatedCatalog(stripe, config)', 'Firma antes que catálogo (M10)');
 requireText(webhook, "event.type === 'charge.refunded'", 'Anulación automática por reembolso (S1)');
 requireText(webhook, 'applyChargeRefund', 'Void de packs reembolsados (S1)');
@@ -235,6 +249,7 @@ for (const [source, label] of [
   [checkout, 'Checkout'],
   [portal, 'Portal'],
   [getSession, 'Consulta Checkout'],
+  [cancelSubscription, 'Cancelación de suscripción'],
   [guestBooking, 'Reserva invitado'],
 ]) {
   requireText(source, 'readCorsConfig()', `CORS temprano en ${label}`);
@@ -352,6 +367,9 @@ requireText(config, 'verify_jwt = false', 'Configuración JWT');
 const deleteAccountConfig = config.match(/\[functions\.delete-account\][\s\S]*?(?=\n\[|$)/)?.[0] || '';
 requireText(deleteAccountConfig, 'verify_jwt = true', 'JWT obligatorio para eliminar cuentas');
 forbid(deleteAccountConfig, /verify_jwt\s*=\s*false/, 'Eliminación de cuenta');
+const cancelSubscriptionConfig = config.match(/\[functions\.cancel-subscription\][\s\S]*?(?=\n\[|$)/)?.[0] || '';
+requireText(cancelSubscriptionConfig, 'verify_jwt = true', 'JWT obligatorio para cancelar la renovación (v18.20)');
+forbid(cancelSubscriptionConfig, /verify_jwt\s*=\s*false/, 'Cancelación de suscripción');
 
 requireText(consultationMigration, 'begin;', 'Transacción de consultas');
 requireText(consultationMigration, 'commit;', 'Commit de consultas');

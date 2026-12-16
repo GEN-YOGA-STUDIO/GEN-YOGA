@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.20.0 — 16 dic 2026 · Desarrollo
+
+- **Descripción:** Cancelar o reactivar la renovación automática de Stripe desde el perfil y crear el periodo solo con el pago confirmado (ámbito: perfil)
+- **Validación:** npm test
+- **Tag:** `v18.20`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.20.0.md`
+
 ## v18.19.2 — 12 dic 2026 · Incidencia
 
 - **Descripción:** Interacciones: arreglar gráfico al cambiar de modo — el toggle ahora recarga datos (antes re-renderizaba caché del rango anterior) y el modo Completa fija su inicio en el 12 dic (activación del tracking) en vez de 'hoy' dinámico, que mañana habría borrado los datos de hoy; modo por defecto ahora Comparable para que la gráfica sea buena nada más entrar (ámbito: dashboard)

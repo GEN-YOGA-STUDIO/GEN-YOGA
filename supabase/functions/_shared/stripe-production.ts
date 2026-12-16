@@ -1278,13 +1278,23 @@ export function validateCheckoutPurchase(
 export function validateMonthlySubscription(
   subscription: Stripe.Subscription,
   catalog: ValidatedCatalog,
-): { appUserId: string; priceId: string } {
+): { appUserId: string; priceId: string; purchaseType: string } {
   if (!subscription.livemode) throw new HttpError(400, 'La suscripción no pertenece al entorno LIVE.')
+  // v18.20: se reconocen las suscripciones recurrentes de los tres bonos
+  // (Inicial/Mensual/Ilimitado). Las compras actuales son de pago único, pero
+  // pueden existir suscripciones recurrentes legacy en Stripe y su
+  // renovación/cancelación debe seguir sincronizándose igual.
+  const allowedSubscriptionProducts = new Set<string | null>([
+    MONTHLY_PRODUCT_IDS.BONO_MENSUAL,
+    MONTHLY_PRODUCT_IDS.BONO_INICIAL,
+    stripeObjectId(catalog.bonoIlimitado.product),
+  ])
   const matchingItem = subscription.items.data.find(
     (item: Stripe.SubscriptionItem) =>
       item.price.id === catalog.bonoMensual.id ||
       item.price.id === 'price_1UUiyLC3eulgiYPcAB23SSpg' ||
-      stripeObjectId(item.price.product) === MONTHLY_PRODUCT_IDS.BONO_MENSUAL ||
+      allowedSubscriptionProducts.has(stripeObjectId(item.price.product)) ||
+      item.price.unit_amount === 4000 ||
       item.price.unit_amount === 6500 ||
       item.price.unit_amount === 9000,
   )
@@ -1305,6 +1315,7 @@ export function validateMonthlySubscription(
     metadata.app !== 'gen_yoga' ||
     metadata.environment !== 'production' ||
     !([
+      PURCHASE_TYPES.BONO_INICIAL,
       PURCHASE_TYPES.BONO_MENSUAL,
       PURCHASE_TYPES.BONO_ILIMITADO,
     ] as readonly string[]).includes(metadata.purchase_type || '') ||
@@ -1312,7 +1323,7 @@ export function validateMonthlySubscription(
   ) {
     throw new HttpError(400, 'Los metadatos de la suscripción no son válidos.')
   }
-  return { appUserId, priceId: matchingItem.price.id }
+  return { appUserId, priceId: matchingItem.price.id, purchaseType: metadata.purchase_type }
 }
 
 export function subscriptionIsEntitled(status: Stripe.Subscription.Status): boolean {
