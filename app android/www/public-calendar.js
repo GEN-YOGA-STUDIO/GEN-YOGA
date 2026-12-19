@@ -1648,7 +1648,7 @@
                                 const startStr = `${dateKey}T${String(startHour).padStart(2, '0')}:${String(startMinute).padStart(2, '0')}:00`;
                                 const start = new Date(startStr);
                                 const end = new Date(start.getTime() + durationMinutes * 60_000);
-                                const name = profSlug === 'isabel' ? 'Consulta PNI / Psicología' : (profSlug === 'silvia' ? 'Consulta Ayurveda' : 'Consulta Psicología');
+                                const name = profSlug === 'isabel' ? 'Consulta Nutrición' : (profSlug === 'silvia' ? 'Consulta Ayurveda' : 'Consulta Psicología');
 
                                 generatedSlots.push({
                                     id: ++virtualIdCounter,

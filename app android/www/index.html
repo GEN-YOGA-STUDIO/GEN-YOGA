@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="application-version" content="18.29" />
+    <meta name="application-version" content="18.30" />
     <meta name="description"
         content="GEN Yoga en Albacete: clases de yoga, bienestar integral y consultas guiadas por profesionales." />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.29" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.29" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.30" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.30" />
     <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
     <link rel="manifest" href="manifest.json">
     <title>GEN Yoga | Studio</title>
@@ -76,12 +76,12 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="preconnect" href="https://jkjifmrrlyncuwpjhxvk.supabase.co" crossorigin />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
-    <script src="i18n.js?v=18.29"></script>
-    <script src="capacitor-bridge.js?v=18.29" defer></script>
-    <script src="interactions.js?v=18.29" defer></script>
+    <script src="i18n.js?v=18.30"></script>
+    <script src="capacitor-bridge.js?v=18.30" defer></script>
+    <script src="interactions.js?v=18.30" defer></script>
     <link rel="preload" as="image" href="img/logo1.webp" fetchpriority="high" />
 
-    <link rel="stylesheet" href="tailwind-compiled.css?v=18.29" />
+    <link rel="stylesheet" href="tailwind-compiled.css?v=18.30" />
 
     <style>
         @media (max-height: 820px) {
@@ -735,6 +735,7 @@
         /* ── Clases Online · reproductor de marca GEN (sin UI de YouTube) ── */
         .gy-player-slot { margin-top: 10px; }
         .gy-player {
+            position: relative;
             border-radius: 18px;
             overflow: hidden;
             background: #14100e;
@@ -743,6 +744,8 @@
             -webkit-user-select: none;
             user-select: none;
             -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         .gy-player-stage {
             position: relative;
@@ -750,27 +753,86 @@
             aspect-ratio: 16 / 9;
             background: #0b0908;
             overflow: hidden;
+            touch-action: manipulation;
         }
         .gy-player--vertical .gy-player-stage {
-            width: min(100%, calc(64vh * 9 / 16));
+            width: min(100%, calc(64dvh * 9 / 16));
             margin: 0 auto;
             aspect-ratio: 9 / 16;
         }
+        @media (orientation: landscape) {
+            .gy-player:not(.gy-player--full) .gy-player-stage {
+                width: min(100%, calc(72dvh * 16 / 9));
+                margin: 0 auto;
+            }
+            .gy-player--vertical:not(.gy-player--full) .gy-player-stage {
+                width: min(100%, calc(72dvh * 9 / 16));
+                margin: 0 auto;
+            }
+        }
+        /* Estado global de vídeo en pantalla completa: oculta barras de app y libera stacking contexts */
+        html.gy-video-fullscreen,
+        body.gy-video-fullscreen {
+            overflow: hidden !important;
+            background: #000 !important;
+            touch-action: none !important;
+            overscroll-behavior: none !important;
+        }
+        body.gy-video-fullscreen .native-tabbar,
+        body.gy-video-fullscreen .native-topbar,
+        body.gy-video-fullscreen #gy-notch-shield {
+            display: none !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        body.gy-video-fullscreen #native-app-shell {
+            background: #000 !important;
+            overflow: visible !important;
+        }
+        body.gy-video-fullscreen .native-content {
+            overflow: visible !important;
+            padding: 0 !important;
+            -webkit-overflow-scrolling: auto !important;
+            transform: none !important;
+        }
+        body.gy-video-fullscreen .ami-price,
+        body.gy-video-fullscreen .ami-coming,
+        body.gy-video-fullscreen .gy-player-slot {
+            transform: none !important;
+            contain: none !important;
+            overflow: visible !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
         .gy-player--full {
-            position: fixed;
-            inset: 0;
-            z-index: 12000;
-            border-radius: 0;
-            display: flex;
-            flex-direction: column;
-            background: #000;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 2147483647 !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: #000 !important;
+            touch-action: none !important;
+            overscroll-behavior: none !important;
         }
         .gy-player--full .gy-player-stage {
             flex: 1 1 auto;
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            aspect-ratio: auto;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100vw !important;
+            max-height: 100dvh !important;
+            margin: 0 !important;
+            aspect-ratio: auto !important;
+            background: #000 !important;
         }
         .gy-player-media,
         .gy-player-media iframe {
@@ -779,12 +841,25 @@
             width: 100%;
             height: 100%;
             border: 0;
+            display: block;
+            background: #000;
         }
+        .gy-player-media { z-index: 1; }
         .gy-player-media iframe { pointer-events: none; }
-        /* v18.29: si el WebView bloquea el play programático (iOS/Android exigen
-           gesto real), se cede el toque al reproductor de YouTube para arrancar
-           y se recupera la interfaz GEN en cuanto empieza a reproducir. */
+        .gy-player-tapzone {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            background: transparent;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            cursor: pointer;
+        }
+        /* Si el WebView exige gesto inicial directo sobre YouTube, cedemos el toque
+           y ocultamos nuestra barra para que NUNCA se solapen controles. */
         .gy-player--gesture .gy-player-media iframe { pointer-events: auto; }
+        .gy-player--gesture .gy-player-tapzone { pointer-events: none; }
+        .gy-player--gesture .gy-player-controls { opacity: 0 !important; pointer-events: none !important; }
         .gy-player-gesture-hint {
             position: absolute;
             left: 50%;
@@ -918,10 +993,20 @@
             background: linear-gradient(0deg, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0));
             transition: opacity 0.25s ease;
         }
-        /* v18.29: en pantalla completa los controles deben poder pulsarse con
-           el pulgar: 44 px mínimos y área segura del notch. */
+        /* v18.30+: en pantalla completa los controles respetan notch / Dynamic Island en vertical y horizontal */
+        .gy-player--full .gy-player-top {
+            padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 24px max(14px, env(safe-area-inset-left));
+        }
         .gy-player--full .gy-player-controls {
-            padding: 34px 14px calc(12px + env(safe-area-inset-bottom));
+            padding: 26px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+        }
+        @media (orientation: landscape) {
+            .gy-player--full .gy-player-top {
+                padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 16px max(20px, env(safe-area-inset-left));
+            }
+            .gy-player--full .gy-player-controls {
+                padding: 18px max(20px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+            }
         }
         .gy-player--full .gy-player-btn {
             width: 44px;
@@ -933,6 +1018,7 @@
         }
         .gy-player--full .gy-player-row { gap: 10px; }
         .gy-player--full .gy-player-progress { height: 26px; }
+        .gy-player-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         /* Mientras se ve la portada, la barra de controles no tapa el botón de play. */
         .gy-player-cover:not(.is-hidden) ~ .gy-player-controls { opacity: 0; pointer-events: none; }
         .gy-player-row { display: flex; align-items: center; gap: 8px; }
@@ -1602,7 +1688,7 @@
                             Política de privacidad
                         </a>
                     </div>
-                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.29.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label-mobile" class="opacity-90 text-[12px]">v18.30.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </div>
@@ -1702,7 +1788,7 @@
                             class="hover:text-sand transition underline decoration-transparent hover:decoration-sand inline-flex items-center py-2 min-h-[44px]"
                             data-i18n="footer_privacy">Política de privacidad</a>
                     </div>
-                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.29.0 | &copy; 2026 Gen Yoga</span>
+                    <span id="app-version-label" class="opacity-90 text-[12px]">v18.30.0 | &copy; 2026 Gen Yoga</span>
                 </div>
             </div>
         </footer>
@@ -3458,11 +3544,18 @@
             let userNativeLegacyBonos = 0;
             let userReservations = [];
             let allWeeklyClasses = [];
+            let allConsultationSlots = [];
+            let userConsultationBookings = [];
             let allUpcomingTalleres = [];
             let nativeScheduleLoading = true;
             let nativeScheduleLoadedOnce = false;
             let nativeScheduleError = false;
             let selectedDateKey = '';
+            let nativeWeekOffset = 0;
+            const MAX_NATIVE_WEEK_OFFSET = 7; // 8 semanas (56 días hacia adelante)
+            let selectedConsultDateKey = '';
+            let nativeConsultWeekOffset = 0;
+            let selectedConsultFilter = 'all'; // 'all' | 'psicologia' | 'nutricion' | 'ayurveda' | 'grupos'
 
             function renderNativeSkeletonCards(count = 3) {
                 let html = '';
@@ -3805,7 +3898,7 @@
             };
 
             window.__handleNativeBack = function() {
-                // v18.29: el botón atrás primero cierra el reproductor de Clases
+                // v18.30: el botón atrás primero cierra el reproductor de Clases
                 // Online (y su pantalla completa), sin perder el minuto visto.
                 if (typeof window.__cerrarReproductorOnlineVisible === 'function' && window.__cerrarReproductorOnlineVisible()) {
                     return true;
@@ -4061,7 +4154,7 @@
                 const container = document.getElementById('native-app-content');
                 if (!container) return;
 
-                // v18.29: el reproductor de Clases Online vive dentro de esta
+                // v18.30: el reproductor de Clases Online vive dentro de esta
                 // pantalla; al repintar se conserva el que estaba abierto (con
                 // su minuto) en vez de dejarlo huérfano consumiendo memoria.
                 const onlineAbiertos = (typeof window.__reproductoresOnlineAbiertos === 'function')
@@ -4093,7 +4186,7 @@
                         cargarFarmaciaPosts();
                         break;
                     case 'clases-online':
-                        // v18.29: la comprobación de acceso se hace UNA vez por
+                        // v18.30: la comprobación de acceso se hace UNA vez por
                         // apertura de pantalla. Antes se encadenaba
                         // render -> comprobar -> render -> comprobar... en bucle
                         // infinito (con una RPC por vuelta), que congelaba la app
@@ -4365,7 +4458,7 @@
                 `;
             }
 
-            // 2. CLASES SCREEN (Filtro por disciplina + Selector semanal ultrarrápido)
+            // 2. CLASES SCREEN (Filtro por disciplina + Selector semanal navegable hasta 8 semanas)
             function renderClasesScreen() {
                 const lang = getNativeLang();
                 const todayStr = getMadridTodayDateStr();
@@ -4374,6 +4467,17 @@
                 const days = [];
                 const dayLabels = lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
                 const baseDate = new Date();
+                baseDate.setHours(12, 0, 0, 0);
+                baseDate.setDate(baseDate.getDate() + (nativeWeekOffset * 7));
+
+                const classCountByDay = {};
+                const nowMs = Date.now();
+                (allWeeklyClasses || []).forEach(c => {
+                    const startMs = Date.parse(c.fecha_inicio);
+                    if (!Number.isFinite(startMs) || startMs <= nowMs) return;
+                    const cKey = new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+                    classCountByDay[cKey] = (classCountByDay[cKey] || 0) + 1;
+                });
 
                 for (let i = 0; i < 7; i++) {
                     const d = new Date(baseDate);
@@ -4381,13 +4485,25 @@
                     const key = d.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
                     const dayNum = d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric' });
                     const weekdayIdx = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Madrid' })).getDay();
-                    days.push({ key, label: dayLabels[weekdayIdx], num: dayNum, isToday: key === todayStr });
+                    days.push({
+                        key,
+                        label: dayLabels[weekdayIdx],
+                        num: dayNum,
+                        isToday: key === todayStr,
+                        hasClasses: (classCountByDay[key] || 0) > 0,
+                        dateObj: d
+                    });
                 }
 
+                const firstDayRange = days[0].dateObj.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' });
+                const lastDayRange = days[6].dateObj.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' });
+                const weekRangeLabel = `${firstDayRange} – ${lastDayRange}`;
+
                 const weekBarHtml = days.map(d => `
-                    <div class="ami-day ${d.key === selectedDateKey ? 'on' : ''}" onclick="selectNativeDate('${d.key}')">
+                    <div class="ami-day ${d.key === selectedDateKey ? 'on' : ''}" onclick="selectNativeDate('${d.key}')" style="position:relative">
                         <small>${d.label}</small>
                         <b>${d.num}</b>
+                        ${d.hasClasses ? `<span style="display:block;width:5px;height:5px;border-radius:999px;margin:2px auto 0;background:${d.key === selectedDateKey ? '#fff' : 'var(--p)'};opacity:${d.key === selectedDateKey ? '0.9' : '0.75'}"></span>` : '<span style="display:block;width:5px;height:5px;margin:2px auto 0"></span>'}
                     </div>
                 `).join('');
 
@@ -4513,6 +4629,17 @@
                         </button>
                     </div>
 
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px">
+                        <button type="button" onclick="changeNativeWeek(-1)" ${nativeWeekOffset <= 0 ? 'disabled' : ''} aria-label="${lang === 'en' ? 'Previous week' : 'Semana anterior'}"
+                            style="min-width:38px;min-height:36px;border-radius:12px;border:1px solid rgba(78,52,46,0.16);background:#fff;color:var(--ink);font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:${nativeWeekOffset <= 0 ? 'not-allowed' : 'pointer'};opacity:${nativeWeekOffset <= 0 ? '0.35' : '1'}">‹</button>
+                        <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                            <span style="font-size:12.5px;font-weight:800;color:var(--ink);text-transform:capitalize;white-space:nowrap">${weekRangeLabel}</span>
+                            ${nativeWeekOffset > 0 ? `<button type="button" onclick="resetNativeWeekToToday()" style="border:none;background:rgba(171,89,61,0.14);color:var(--p);font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;cursor:pointer">${lang === 'en' ? 'Today' : 'Hoy'}</button>` : ''}
+                        </div>
+                        <button type="button" onclick="changeNativeWeek(1)" ${nativeWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? 'disabled' : ''} aria-label="${lang === 'en' ? 'Next week' : 'Semana siguiente'}"
+                            style="min-width:38px;min-height:36px;border-radius:12px;border:1px solid rgba(78,52,46,0.16);background:#fff;color:var(--ink);font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:${nativeWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? 'not-allowed' : 'pointer'};opacity:${nativeWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? '0.35' : '1'}">›</button>
+                    </div>
+
                     <div class="ami-week">${weekBarHtml}</div>
 
                     <!-- Filtros por disciplina -->
@@ -4524,68 +4651,462 @@
 
             window.selectNativeDate = function(key) {
                 selectedDateKey = key;
+                // Sincronizar nativeWeekOffset si el día elegido cae en otra semana
+                if (/^\d{4}-\d{2}-\d{2}$/.test(String(key || ''))) {
+                    const todayKey = getMadridTodayDateStr();
+                    const t0 = Date.parse(`${todayKey}T12:00:00Z`);
+                    const t1 = Date.parse(`${key}T12:00:00Z`);
+                    if (Number.isFinite(t0) && Number.isFinite(t1)) {
+                        const diffDays = Math.floor((t1 - t0) / 86400000);
+                        const computedOffset = Math.max(0, Math.min(MAX_NATIVE_WEEK_OFFSET, Math.floor(diffDays / 7)));
+                        nativeWeekOffset = computedOffset;
+                    }
+                }
                 renderCurrentScreen();
             };
 
-            // 3. CONSULTAS
+            window.changeNativeWeek = function(delta) {
+                const nextOffset = Math.max(0, Math.min(MAX_NATIVE_WEEK_OFFSET, nativeWeekOffset + Number(delta || 0)));
+                if (nextOffset === nativeWeekOffset) return;
+                nativeWeekOffset = nextOffset;
+                const base = new Date();
+                base.setHours(12, 0, 0, 0);
+                base.setDate(base.getDate() + (nativeWeekOffset * 7));
+                const weekKeys = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(base);
+                    d.setDate(base.getDate() + i);
+                    weekKeys.push(d.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }));
+                }
+                const nowMs = Date.now();
+                const dayWithClass = weekKeys.find(k => (allWeeklyClasses || []).some(c => {
+                    const ms = Date.parse(c.fecha_inicio);
+                    if (!Number.isFinite(ms) || ms <= nowMs) return false;
+                    return new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }) === k;
+                }));
+                selectedDateKey = dayWithClass || weekKeys[0];
+                renderCurrentScreen();
+            };
+
+            window.resetNativeWeekToToday = function() {
+                nativeWeekOffset = 0;
+                selectedDateKey = getMadridTodayDateStr();
+                renderCurrentScreen();
+            };
+
+            // 3. CONSULTAS (Calendario interactivo por huecos igual que Clases + reserva directa)
+            function classifyNativeConsultSlot(c) {
+                const prof = (indexTeacherName(c, '') || '').toLowerCase();
+                const nom = String(c?.nombre || '').toLowerCase();
+                const tipo = String(c?.tipo_clase || '').toLowerCase();
+                if (/grupo|autoayuda|terap/.test(nom) || Number(c?.capacidad_max || 1) > 1) return 'grupos';
+                if (prof.includes('silvia') || nom.includes('ayurveda') || tipo === 'nutricion') return 'ayurveda';
+                if (prof.includes('isabel') || nom.includes('nutrici') || nom.includes('pni')) return 'nutricion';
+                return 'psicologia';
+            }
+
+            function getFilteredConsultSlots(filterKey = selectedConsultFilter) {
+                const nowMs = Date.now();
+                return (allConsultationSlots || []).filter(c => {
+                    const ms = Date.parse(c.fecha_inicio);
+                    if (!Number.isFinite(ms) || ms <= nowMs) return false;
+                    if (filterKey && filterKey !== 'all') {
+                        return classifyNativeConsultSlot(c) === filterKey;
+                    }
+                    return true;
+                });
+            }
+
+            function findNextNativeConsultDateKey(fromDateKey, filterKey = selectedConsultFilter) {
+                const keys = getFilteredConsultSlots(filterKey)
+                    .map(c => {
+                        try { return new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }); }
+                        catch (_) { return ''; }
+                    })
+                    .filter(Boolean)
+                    .sort();
+                return keys.find(k => k >= fromDateKey) || keys[0] || '';
+            }
+
             function renderConsultasScreen() {
                 const lang = getNativeLang();
-                const sufijoModo = gyConsultaModo === 'online' ? nTr('careWaOnlineSuffix') : '';
-                const waPsico = 'https://wa.me/34624435679?text=' + encodeURIComponent(nTr('waPsicoText') + sufijoModo);
-                const waAyur = 'https://wa.me/34624435679?text=' + encodeURIComponent(nTr('waAyurText') + sufijoModo);
-                const waPni = 'https://wa.me/34624435679?text=' + encodeURIComponent(nTr('waPniText') + sufijoModo);
-                const waGrupo = 'https://wa.me/34624435679?text=' + encodeURIComponent(nTr('waGroupText'));
+                const todayStr = getMadridTodayDateStr();
                 const segOn = 'background:#1f3a5f;color:#fff';
-                const modoChip = gyConsultaModo === 'online' ? nTr('careModeOnline') : nTr('byAppointmentChip');
 
-                const psicoTitle = lang === 'en' ? 'PSYCHOTHERAPY & EMOTIONAL CARE' : 'PSICOTERAPIA & GESTIÓN EMOCIONAL';
-                const psicoDesc = lang === 'en' ? '60 min · Individual sessions & Wednesday therapeutic group · Integrative approach' : '60 min · Sesiones individuales y grupo terapéutico los miércoles · Enfoque integrativo';
-                const ayurTitle = lang === 'en' ? 'PERSONAL AYURVEDA CONSULTATION' : 'CONSULTA PERSONAL AYURVEDA';
-                const ayurDesc = lang === 'en' ? '60 min · Dosha diagnosis, nutritional guidance, and seasonal lifestyle habits' : '60 min · Diagnóstico de doshas, pautas de alimentación y hábitos según la estación';
-                const pniTitle = lang === 'en' ? 'CLINICAL PSYCHONEUROIMMUNOLOGY' : 'PSICONEUROINMUNOLOGÍA';
-                const pniDesc = lang === 'en' ? '60 min · Gut health, immune system, cellular inflammation and biological rhythms' : '60 min · Salud intestinal, sistema inmune, inflamación celular y biorritmos';
-                const groupTitle = lang === 'en' ? 'GUIDED THERAPEUTIC GROUP' : 'GRUPO TERAPÉUTICO GUIADO';
-                const groupDesc = lang === 'en' ? 'A safe and confidential space for personal growth and mutual support guided by an integrative psychologist.' : 'Espacio seguro y confidencial de crecimiento personal y apoyo mutuo guiado por psicóloga integrativa.';
+                const filteredAll = getFilteredConsultSlots(selectedConsultFilter);
+                const slotCountByDay = {};
+                filteredAll.forEach(c => {
+                    const cKey = new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+                    slotCountByDay[cKey] = (slotCountByDay[cKey] || 0) + 1;
+                });
+
+                if (!selectedConsultDateKey) {
+                    const firstAvail = findNextNativeConsultDateKey(todayStr, selectedConsultFilter) || todayStr;
+                    selectedConsultDateKey = firstAvail;
+                    const t0 = Date.parse(`${todayStr}T12:00:00Z`);
+                    const t1 = Date.parse(`${firstAvail}T12:00:00Z`);
+                    if (Number.isFinite(t0) && Number.isFinite(t1)) {
+                        nativeConsultWeekOffset = Math.max(0, Math.min(MAX_NATIVE_WEEK_OFFSET, Math.floor((t1 - t0) / (7 * 86400000))));
+                    }
+                }
+
+                const dayLabels = lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+                const baseDate = new Date();
+                baseDate.setHours(12, 0, 0, 0);
+                baseDate.setDate(baseDate.getDate() + (nativeConsultWeekOffset * 7));
+
+                const days = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(baseDate);
+                    d.setDate(baseDate.getDate() + i);
+                    const key = d.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+                    const dayNum = d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric' });
+                    const weekdayIdx = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Madrid' })).getDay();
+                    days.push({
+                        key,
+                        label: dayLabels[weekdayIdx],
+                        num: dayNum,
+                        hasSlots: (slotCountByDay[key] || 0) > 0,
+                        dateObj: d
+                    });
+                }
+
+                const firstRange = days[0].dateObj.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' });
+                const lastRange = days[6].dateObj.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' });
+                const weekRangeLabel = `${firstRange} – ${lastRange}`;
+
+                const weekBarHtml = days.map(d => `
+                    <div class="ami-day ${d.key === selectedConsultDateKey ? 'on' : ''}" onclick="selectNativeConsultDate('${d.key}')" style="position:relative">
+                        <small>${d.label}</small>
+                        <b>${d.num}</b>
+                        ${d.hasSlots ? `<span style="display:block;width:5px;height:5px;border-radius:999px;margin:2px auto 0;background:${d.key === selectedConsultDateKey ? '#fff' : '#1f3a5f'};opacity:${d.key === selectedConsultDateKey ? '0.9' : '0.75'}"></span>` : '<span style="display:block;width:5px;height:5px;margin:2px auto 0"></span>'}
+                    </div>
+                `).join('');
+
+                const filters = [
+                    { key: 'all', label: lang === 'en' ? 'All' : 'Todas' },
+                    { key: 'psicologia', label: lang === 'en' ? '🧠 Psychology' : '🧠 Psicología' },
+                    { key: 'nutricion', label: lang === 'en' ? '🥗 Nutrition / PNI' : '🥗 Nutrición / PNI' },
+                    { key: 'ayurveda', label: '🌿 Ayurveda' },
+                    { key: 'grupos', label: lang === 'en' ? '🤝 Groups' : '🤝 Grupos' }
+                ];
+                const filterPillsHtml = filters.map(f => `
+                    <button type="button" class="native-filter-pill ${selectedConsultFilter === f.key ? 'on' : ''}" onclick="setNativeConsultFilter('${f.key}')">
+                        ${f.label}
+                    </button>
+                `).join('');
+
+                const bookedConsultMap = new Map();
+                (userConsultationBookings || []).forEach(r => {
+                    bookedConsultMap.set(String(r.clase_id || r.clases?.id), r);
+                });
+
+                const daySlots = filteredAll.filter(c => {
+                    const cKey = new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+                    return cKey === selectedConsultDateKey;
+                });
+
+                let slotRowsHtml = '';
+                if (nativeScheduleLoading && !nativeScheduleLoadedOnce) {
+                    slotRowsHtml = renderNativeSkeletonCards(3);
+                } else if (daySlots.length === 0) {
+                    const nextKey = findNextNativeConsultDateKey(selectedConsultDateKey, selectedConsultFilter);
+                    const nextBtn = nextKey && nextKey !== selectedConsultDateKey
+                        ? `<button type="button" class="a-btn" style="margin-top:10px;padding:10px" onclick="selectNativeConsultDate('${nextKey}')">${lang === 'en' ? 'Go to next available day' : 'Ir al próximo día con huecos'}</button>`
+                        : '';
+                    slotRowsHtml = `
+                        <div class="ami-coming" style="text-align:center;padding:24px 16px">
+                            <b>${lang === 'en' ? 'No consultation slots this day' : 'No hay huecos de consulta este día'}</b>
+                            <span>${lang === 'en' ? 'Try another day, week, or specialty filter.' : 'Prueba con otro día, avanza de semana o cambia el filtro de especialidad.'}</span>
+                            ${nextBtn}
+                        </div>
+                    `;
+                } else {
+                    slotRowsHtml = daySlots.map(c => {
+                        const horaInicio = formatMadridTime(c.fecha_inicio);
+                        const horaFin = formatMadridTime(c.fecha_fin);
+                        const prof = indexTeacherName(c, 'Especialista GEN Yoga');
+                        const cat = classifyNativeConsultSlot(c);
+                        const nombre = (c.nombre || (cat === 'nutricion' ? 'Consulta Nutrición' : (cat === 'ayurveda' ? 'Consulta Ayurveda' : 'Consulta Psicología'))).toUpperCase();
+                        const cap = Math.max(1, Number(c.capacidad_max || 1));
+                        const libres = c.plazas_libres !== undefined ? c.plazas_libres : Math.max(0, cap - (c.ocupadas || 0));
+                        const isBooked = bookedConsultMap.has(String(c.id));
+
+                        let chip = '';
+                        if (isBooked) {
+                            chip = `<span class="ami-left" style="background:#2e6b4f;color:#fff">${nTr('chipBooked')}</span>`;
+                        } else if (libres > 0) {
+                            chip = `<span class="ami-left">${cap > 1 ? `${libres} ${lang === 'en' ? 'spots' : 'plazas'}` : nTr('chipAvailable')}</span>`;
+                        } else {
+                            chip = `<span class="ami-left no">${lang === 'en' ? 'Booked' : 'Ocupada'}</span>`;
+                        }
+
+                        let emoji = '🧠';
+                        let grad = 'linear-gradient(135deg,#4f6d9a,#1f3a5f)';
+                        if (cat === 'nutricion') { emoji = '🥗'; grad = 'linear-gradient(135deg,#8f6b2d,#4a3410)'; }
+                        else if (cat === 'ayurveda') { emoji = '🌿'; grad = 'linear-gradient(135deg,#5f6448,#2e331f)'; }
+                        else if (cat === 'grupos') { emoji = '🤝'; grad = 'linear-gradient(135deg,#7c5b8c,#3d264a)'; }
+
+                        return `
+                            <div class="ami-row" onclick="openNativeConsultationDetail('${c.id}')">
+                                <div class="ami-thumb" style="background:${grad}">${emoji}</div>
+                                <div style="flex:1;min-width:0">
+                                    <small style="font-size:0.75rem;opacity:.68;letter-spacing:0.6px;font-weight:700;display:block">${horaInicio} - ${horaFin} · ${prof}</small>
+                                    <div style="font-size:0.9375rem;font-weight:800;letter-spacing:0.3px;line-height:1.25;overflow-wrap:anywhere">${nombre}</div>
+                                    <small style="font-size:11px;opacity:.7">${gyConsultaModo === 'online' ? (lang === 'en' ? 'Online session' : 'Modalidad Online') : (lang === 'en' ? 'In-person at studio' : 'Presencial en estudio')}</small>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;text-align:right">
+                                    ${chip}
+                                    <span style="font-size:18px;color:#8a857c;line-height:1">›</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                const sufijoModo = gyConsultaModo === 'online' ? nTr('careWaOnlineSuffix') : '';
+                const waCustom = 'https://wa.me/34624435679?text=' + encodeURIComponent(nTr('waPsicoText') + sufijoModo);
 
                 return `
                     <div class="ami-kicker" style="margin-top:6px">${nTr('careKicker')}</div>
                     <div class="ami-title">${nTr('careTitle')}</div>
                     <p class="a-sub">${nTr('careSub')}</p>
-                    <div style="display:flex;gap:8px;margin:12px 0 4px" role="tablist" aria-label="Modalidad de consulta">
-                        <button type="button" role="tab" aria-selected="${gyConsultaModo === 'presencial'}" style="flex:1;padding:12px;border-radius:14px;border:1.5px solid rgba(31,58,95,.4);font-weight:900;font-size:12px;letter-spacing:.04em;cursor:pointer;background:#fff;color:#1f3a5f;${gyConsultaModo === 'presencial' ? segOn : ''}" onclick="gyConsultaSetModo('presencial')">🧘 ${nTr('careModeInPerson').toUpperCase()}</button>
-                        <button type="button" role="tab" aria-selected="${gyConsultaModo === 'online'}" style="flex:1;padding:12px;border-radius:14px;border:1.5px solid rgba(31,58,95,.4);font-weight:900;font-size:12px;letter-spacing:.04em;cursor:pointer;background:#fff;color:#1f3a5f;${gyConsultaModo === 'online' ? segOn : ''}" onclick="gyConsultaSetModo('online')">💻 ${nTr('careModeOnline').toUpperCase()}</button>
-                    </div>
-                    ${gyConsultaModo === 'online' ? `<div style="font-size:12px;font-weight:700;color:#4e342e;background:rgba(31,58,95,0.10);border:1px solid rgba(31,58,95,0.25);border-radius:12px;padding:9px 12px;margin:8px 0 14px">${nTr('careOnlineNote')}</div>` : ''}
 
-                    <div class="ami-price">
-                        <div class="top"><span>PSICOLOGÍA · MIRIAM ALFARO</span><span class="pr"><b>75 €</b><small>${nTr('session1st')}</small></span></div>
-                        <h3>${psicoTitle}</h3>
-                        <p>${psicoDesc}</p>
-                        <div class="foot"><span>${modoChip}</span><button type="button" class="ami-bookbtn" onclick="window.open('${waPsico}','_system')">${nTr('bookAppointmentBtn')}</button></div>
+                    <div style="display:flex;gap:8px;margin:10px 0 6px" role="tablist" aria-label="Modalidad de consulta">
+                        <button type="button" role="tab" aria-selected="${gyConsultaModo === 'presencial'}" style="flex:1;padding:10px;border-radius:14px;border:1.5px solid rgba(31,58,95,.4);font-weight:900;font-size:11.5px;letter-spacing:.04em;cursor:pointer;background:#fff;color:#1f3a5f;${gyConsultaModo === 'presencial' ? segOn : ''}" onclick="gyConsultaSetModo('presencial')">🧘 ${nTr('careModeInPerson').toUpperCase()}</button>
+                        <button type="button" role="tab" aria-selected="${gyConsultaModo === 'online'}" style="flex:1;padding:10px;border-radius:14px;border:1.5px solid rgba(31,58,95,.4);font-weight:900;font-size:11.5px;letter-spacing:.04em;cursor:pointer;background:#fff;color:#1f3a5f;${gyConsultaModo === 'online' ? segOn : ''}" onclick="gyConsultaSetModo('online')">💻 ${nTr('careModeOnline').toUpperCase()}</button>
                     </div>
+                    ${gyConsultaModo === 'online' ? `<div style="font-size:11.5px;font-weight:700;color:#4e342e;background:rgba(31,58,95,0.10);border:1px solid rgba(31,58,95,0.25);border-radius:12px;padding:8px 11px;margin:6px 0 8px">${nTr('careOnlineNote')}</div>` : ''}
 
-                    <div class="ami-price">
-                        <div class="top"><span>AYURVEDA · SILVIA JAEN</span><span class="pr"><b>80 €</b><small>${nTr('consult1st')}</small></span></div>
-                        <h3>${ayurTitle}</h3>
-                        <p>${ayurDesc}</p>
-                        <div class="foot"><span>${modoChip}</span><button type="button" class="ami-bookbtn" onclick="window.open('${waAyur}','_system')">${nTr('bookAppointmentBtn')}</button></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+                        <div class="ami-kicker" style="font-size:12px">${lang === 'en' ? 'AVAILABLE SLOTS' : 'HUECOS DISPONIBLES'}</div>
+                        <button type="button" onclick="refreshNativeSchedule(this)" style="background:none;border:none;font-size:11px;font-weight:800;color:var(--p);cursor:pointer;padding:4px 8px;display:flex;align-items:center;gap:4px">
+                            <span>🔄</span> ${nTr('refreshBtn')}
+                        </button>
                     </div>
 
-                    <div class="ami-price">
-                        <div class="top"><span>PNI CLÍNICA · ISABEL RODRÍGUEZ</span><span class="pr"><b>80 €</b><small>${nTr('consult1st')}</small></span></div>
-                        <h3>${pniTitle}</h3>
-                        <p>${pniDesc}</p>
-                        <div class="foot"><span>${modoChip}</span><button type="button" class="ami-bookbtn" onclick="window.open('${waPni}','_system')">${nTr('bookAppointmentBtn')}</button></div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px">
+                        <button type="button" onclick="changeNativeConsultWeek(-1)" ${nativeConsultWeekOffset <= 0 ? 'disabled' : ''} aria-label="${lang === 'en' ? 'Previous week' : 'Semana anterior'}"
+                            style="min-width:38px;min-height:36px;border-radius:12px;border:1px solid rgba(78,52,46,0.16);background:#fff;color:var(--ink);font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:${nativeConsultWeekOffset <= 0 ? 'not-allowed' : 'pointer'};opacity:${nativeConsultWeekOffset <= 0 ? '0.35' : '1'}">‹</button>
+                        <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                            <span style="font-size:12.5px;font-weight:800;color:var(--ink);text-transform:capitalize;white-space:nowrap">${weekRangeLabel}</span>
+                            ${nativeConsultWeekOffset > 0 ? `<button type="button" onclick="resetNativeConsultWeek()" style="border:none;background:rgba(31,58,95,0.12);color:#1f3a5f;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;cursor:pointer">${lang === 'en' ? 'Today' : 'Hoy'}</button>` : ''}
+                        </div>
+                        <button type="button" onclick="changeNativeConsultWeek(1)" ${nativeConsultWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? 'disabled' : ''} aria-label="${lang === 'en' ? 'Next week' : 'Semana siguiente'}"
+                            style="min-width:38px;min-height:36px;border-radius:12px;border:1px solid rgba(78,52,46,0.16);background:#fff;color:var(--ink);font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:${nativeConsultWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? 'not-allowed' : 'pointer'};opacity:${nativeConsultWeekOffset >= MAX_NATIVE_WEEK_OFFSET ? '0.35' : '1'}">›</button>
                     </div>
 
-                    <div class="ami-price" style="background:linear-gradient(135deg,#fcfaf6,#f0ebe1)">
-                        <div class="top"><span>GRUPO TERAPÉUTICO · MIÉRCOLES</span><span class="pr"><b>30 €</b><small>${nTr('perSession')}</small></span></div>
-                        <h3>${groupTitle}</h3>
-                        <p>${groupDesc}</p>
-                        <div class="foot"><span>${nTr('reducedSpotsChip')}</span><button type="button" class="ami-bookbtn" onclick="window.open('${waGrupo}','_system')">${nTr('joinGroupBtn')}</button></div>
+                    <div class="ami-week">${weekBarHtml}</div>
+                    <div class="native-filter-strip">${filterPillsHtml}</div>
+
+                    <div style="display:flex;flex-direction:column;gap:6px">${slotRowsHtml}</div>
+
+                    <div class="ami-coming" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px">
+                        <div style="min-width:0">
+                            <b style="font-size:12.5px">${lang === 'en' ? 'Need another time?' : '¿Buscas otro horario?'}</b>
+                            <span style="font-size:11px;display:block;opacity:.75">${lang === 'en' ? 'Write us on WhatsApp and we will arrange it.' : 'Escríbenos por WhatsApp y te ayudamos a cuadrar tu cita.'}</span>
+                        </div>
+                        <button type="button" class="ami-bookbtn" style="flex-shrink:0" onclick="window.open('${waCustom}','_system')">WhatsApp</button>
                     </div>
                 `;
             }
+
+            window.selectNativeConsultDate = function(key) {
+                selectedConsultDateKey = key;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(String(key || ''))) {
+                    const todayKey = getMadridTodayDateStr();
+                    const t0 = Date.parse(`${todayKey}T12:00:00Z`);
+                    const t1 = Date.parse(`${key}T12:00:00Z`);
+                    if (Number.isFinite(t0) && Number.isFinite(t1)) {
+                        nativeConsultWeekOffset = Math.max(0, Math.min(MAX_NATIVE_WEEK_OFFSET, Math.floor((t1 - t0) / (7 * 86400000))));
+                    }
+                }
+                renderCurrentScreen();
+            };
+
+            window.setNativeConsultFilter = function(key) {
+                selectedConsultFilter = key || 'all';
+                const todayKey = getMadridTodayDateStr();
+                const hasOnCurrent = getFilteredConsultSlots(selectedConsultFilter).some(c =>
+                    new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }) === selectedConsultDateKey
+                );
+                if (!hasOnCurrent) {
+                    const nextKey = findNextNativeConsultDateKey(todayKey, selectedConsultFilter);
+                    if (nextKey) {
+                        window.selectNativeConsultDate(nextKey);
+                        return;
+                    }
+                }
+                renderCurrentScreen();
+            };
+
+            window.changeNativeConsultWeek = function(delta) {
+                const nextOffset = Math.max(0, Math.min(MAX_NATIVE_WEEK_OFFSET, nativeConsultWeekOffset + Number(delta || 0)));
+                if (nextOffset === nativeConsultWeekOffset) return;
+                nativeConsultWeekOffset = nextOffset;
+                const base = new Date();
+                base.setHours(12, 0, 0, 0);
+                base.setDate(base.getDate() + (nativeConsultWeekOffset * 7));
+                const weekKeys = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(base);
+                    d.setDate(base.getDate() + i);
+                    weekKeys.push(d.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }));
+                }
+                const filtered = getFilteredConsultSlots(selectedConsultFilter);
+                const dayWithSlot = weekKeys.find(k => filtered.some(c =>
+                    new Date(c.fecha_inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }) === k
+                ));
+                selectedConsultDateKey = dayWithSlot || weekKeys[0];
+                renderCurrentScreen();
+            };
+
+            window.resetNativeConsultWeek = function() {
+                nativeConsultWeekOffset = 0;
+                selectedConsultDateKey = getMadridTodayDateStr();
+                renderCurrentScreen();
+            };
+
+            window.openNativeConsultationDetail = function(slotId) {
+                const lang = getNativeLang();
+                const cl = (allConsultationSlots || []).find(c => String(c.id) === String(slotId))
+                    || (userConsultationBookings || []).find(r => String(r.clase_id || r.clases?.id) === String(slotId))?.clases;
+                if (!cl) return;
+
+                const horaInicio = formatMadridTime(cl.fecha_inicio);
+                const horaFin = formatMadridTime(cl.fecha_fin);
+                const fecha = formatMadridDateDisplay(cl.fecha_inicio);
+                const cat = classifyNativeConsultSlot(cl);
+                const tipoRpc = (String(cl.tipo_clase || '').toLowerCase() === 'nutricion') ? 'nutricion' : 'psicologia';
+                const nombre = (cl.nombre || (cat === 'nutricion' ? 'Consulta Nutrición' : (cat === 'ayurveda' ? 'Consulta Ayurveda' : 'Consulta Psicología'))).toUpperCase();
+                const prof = indexTeacherName(cl, 'Especialista GEN Yoga');
+                const cap = Math.max(1, Number(cl.capacidad_max || 1));
+                const libres = cl.plazas_libres !== undefined ? cl.plazas_libres : Math.max(0, cap - (cl.ocupadas || 0));
+                const existingRes = (userConsultationBookings || []).find(r => String(r.clase_id || r.clases?.id) === String(cl.id));
+
+                const saldoPsico = Number(userProfile?.saldo_psicologia || 0);
+                const saldoNutri = Number(userProfile?.saldo_nutricion || 0);
+                const saldoGrupal = Number(userProfile?.saldo_grupal || 0);
+                const saldoAplicable = cat === 'grupos' ? saldoGrupal : (tipoRpc === 'nutricion' ? saldoNutri : saldoPsico);
+
+                let actionBtn = '';
+                let infoLine = '';
+                if (!currentUser) {
+                    actionBtn = `<button type="button" class="a-btn" onclick="closeNativeDetail();nativeGo('perfil')">${nTr('loginToBookBtn')}</button>`;
+                } else if (existingRes) {
+                    actionBtn = `
+                        <div style="background:#e3f3e9;color:#1e4620;padding:12px;border-radius:14px;font-weight:700;font-size:13px;text-align:center;margin-bottom:8px">
+                            ${lang === 'en' ? 'Your appointment is confirmed' : 'Tu cita está confirmada'}
+                        </div>
+                        <button type="button" class="a-btn" style="background:#c0392b" onclick="cancelNativeConsultationBooking('${tipoRpc}','${existingRes.id}')">
+                            ${lang === 'en' ? 'Cancel appointment' : 'Cancelar cita'}
+                        </button>
+                    `;
+                } else if (libres === 0) {
+                    actionBtn = `<button type="button" class="a-btn" disabled style="background:#d1d5db;color:#4b5563;box-shadow:none;cursor:not-allowed">${lang === 'en' ? 'Slot already booked' : 'Hueco ocupado'}</button>`;
+                } else if (saldoAplicable > 0) {
+                    infoLine = `<div style="font-size:12px;font-weight:700;color:#1e6b43;background:#e3f3e9;border-radius:10px;padding:8px 12px;margin-bottom:12px;text-align:center">${lang === 'en' ? `You have ${saldoAplicable} consultation credit(s) available` : `Tienes ${saldoAplicable} sesión${saldoAplicable === 1 ? '' : 'es'} disponible${saldoAplicable === 1 ? '' : 's'} en tu saldo`}</div>`;
+                    actionBtn = `<button type="button" class="a-btn" id="native-btn-confirm-consult" onclick="confirmNativeConsultationBooking('${cl.id}', true)">${lang === 'en' ? 'Confirm appointment (use credit)' : 'Confirmar cita (usar saldo)'}</button>`;
+                } else {
+                    infoLine = `<div style="font-size:12px;font-weight:700;color:#1f3a5f;background:rgba(31,58,95,0.09);border-radius:10px;padding:8px 12px;margin-bottom:12px;text-align:center">${lang === 'en' ? 'Reserve this exact slot now and pay at the studio (or online in your profile).' : 'Reserva este hueco concreto ahora y abónalo en el estudio (o desde Tarifas).'}</div>`;
+                    actionBtn = `<button type="button" class="a-btn" id="native-btn-confirm-consult" onclick="confirmNativeConsultationBooking('${cl.id}', false)">${lang === 'en' ? 'Book this slot' : 'Reservar este hueco'}</button>`;
+                }
+
+                const sheetBody = document.getElementById('native-detail-content');
+                if (!sheetBody) return;
+                sheetBody.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                        <button type="button" class="a-link" onclick="closeNativeDetail()">${nTr('backBtn')}</button>
+                        <span class="ami-kicker" style="font-size:10px">${cl.duracion_minutos || 60} MIN · ${gyConsultaModo === 'online' ? 'ONLINE' : (lang === 'en' ? 'IN-PERSON' : 'PRESENCIAL')}</span>
+                    </div>
+                    <div class="ami-title" style="font-size:24px">${nombre}</div>
+                    <p class="a-sub" style="font-size:14px;margin-bottom:12px">
+                        <b>${fecha} · ${horaInicio} - ${horaFin}</b><br>
+                        ${lang === 'en' ? 'Specialist' : 'Especialista'}: ${prof}
+                    </p>
+                    <p class="a-sub" style="font-size:13px;opacity:.8;margin-bottom:14px">
+                        ${cl.descripcion || (lang === 'en' ? 'Individual wellness consultation at GEN Yoga.' : 'Sesión de consulta personalizada en GEN Yoga.')}
+                    </p>
+                    ${infoLine}
+                    ${actionBtn}
+                `;
+                document.getElementById('native-detail-sheet')?.classList.add('open');
+                document.getElementById('native-detail-backdrop')?.classList.add('open');
+            };
+
+            window.confirmNativeConsultationBooking = async function(slotId, useCredit) {
+                const lang = getNativeLang();
+                if (!nativeSupa || !currentUser) return;
+                const cl = (allConsultationSlots || []).find(c => String(c.id) === String(slotId));
+                if (!cl) return;
+                const tipoRpc = (String(cl.tipo_clase || '').toLowerCase() === 'nutricion') ? 'nutricion' : 'psicologia';
+                const btn = document.getElementById('native-btn-confirm-consult');
+                if (btn) { btn.disabled = true; btn.textContent = lang === 'en' ? 'Booking...' : 'Reservando...'; }
+
+                try {
+                    const { error } = await nativeSupa.rpc('reservar_consulta_atomica', {
+                        p_tipo: tipoRpc,
+                        p_clase_id: Number(cl.id),
+                        p_user_id: currentUser.id,
+                        p_cobrar_saldo: Boolean(useCredit),
+                        p_producto_contratado: cl.nombre || (tipoRpc === 'nutricion' ? 'Consulta Nutrición' : 'Consulta Psicología'),
+                        p_origen_pago: useCredit ? 'saldo' : 'local',
+                        p_notas: gyConsultaModo === 'online' ? 'Modalidad: Online' : 'Modalidad: Presencial'
+                    });
+                    if (error) throw error;
+                    closeNativeDetail();
+                    await Promise.allSettled([loadNativeWeeklySchedule(), loadNativeUserData()]);
+                    renderCurrentScreen();
+                    openNativeModal({
+                        title: lang === 'en' ? 'Appointment confirmed!' : '¡Cita reservada!',
+                        body: lang === 'en' ? 'Your consultation slot has been confirmed.' : 'Tu hueco de consulta ha quedado reservado correctamente.',
+                        icon: '✅',
+                        confirmText: lang === 'en' ? 'Great' : 'Genial'
+                    });
+                } catch (err) {
+                    const msg = String(err?.message || '');
+                    let friendly = lang === 'en' ? 'Could not complete the booking. Please try again.' : 'No se pudo completar la reserva. Inténtalo de nuevo.';
+                    if (/no longer bookable/i.test(msg)) friendly = lang === 'en' ? 'This slot requires booking further in advance.' : 'Este hueco requiere reservar con más antelación (mín. 12 h).';
+                    else if (/full/i.test(msg)) friendly = lang === 'en' ? 'This slot was just booked by someone else.' : 'Este hueco acaba de ocuparse.';
+                    else if (/already booked/i.test(msg)) friendly = lang === 'en' ? 'You already have this slot booked.' : 'Ya tienes reservado este hueco.';
+                    openNativeModal({
+                        title: lang === 'en' ? 'Booking unavailable' : 'No se pudo reservar',
+                        body: friendly,
+                        icon: '⚠️',
+                        confirmText: lang === 'en' ? 'Understood' : 'Entendido'
+                    });
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            };
+
+            window.cancelNativeConsultationBooking = async function(tipoRpc, reservaId) {
+                const lang = getNativeLang();
+                if (!nativeSupa || !currentUser || !reservaId) return;
+                closeNativeDetail();
+                try {
+                    const { error } = await nativeSupa.rpc('cancelar_consulta_atomica', {
+                        p_tipo: tipoRpc,
+                        p_reserva_id: Number(reservaId)
+                    });
+                    if (error) throw error;
+                    await Promise.allSettled([loadNativeWeeklySchedule(), loadNativeUserData()]);
+                    renderCurrentScreen();
+                    openNativeModal({
+                        title: lang === 'en' ? 'Appointment cancelled' : 'Cita cancelada',
+                        body: lang === 'en' ? 'Your consultation slot has been released.' : 'Tu hueco ha sido liberado correctamente.',
+                        icon: '✅',
+                        confirmText: lang === 'en' ? 'OK' : 'Entendido'
+                    });
+                } catch (err) {
+                    openNativeModal({
+                        title: lang === 'en' ? 'Could not cancel' : 'No se pudo cancelar',
+                        body: String(err?.message || (lang === 'en' ? 'Please contact the studio.' : 'Contacta con el estudio para gestionarlo.')),
+                        icon: '⚠️',
+                        confirmText: lang === 'en' ? 'OK' : 'Entendido'
+                    });
+                }
+            };
 
             // 4. EVENTOS
             function renderEventosScreen() {
@@ -5998,7 +6519,7 @@
                     gyMostrarErrorOnline(claseId);
                 } else if (datos.evt === 'ready') {
                     estado.relayListo = true;
-                    // v18.29: si el reproductor se remontó tras un repintado,
+                    // v18.30: si el reproductor se remontó tras un repintado,
                     // retoma el minuto que tenía y el estado de reproducción.
                     if (estado.reanudarEn > 0) {
                         gyEnviarRelay(estado, { cmd: 'seek', seconds: estado.reanudarEn });
@@ -6070,26 +6591,34 @@
                 gyPintarControlesOnline(claseId);
             }
 
+            function gyContenedorOnline(claseId) {
+                const estado = gyEstadoOnline(claseId);
+                if (estado && estado.cont && document.body.contains(estado.cont)) return estado.cont;
+                return document.getElementById('online-player-' + claseId)
+                    || document.querySelector('.gy-player-slot[data-clase="' + claseId + '"]:not(.hidden)')
+                    || document.querySelector('.gy-player-slot[data-clase="' + claseId + '"]');
+            }
+
             function gyMostrarCargandoOnline(claseId, mostrar) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const cargando = cont && cont.querySelector('[data-loader]');
                 if (cargando) cargando.classList.toggle('is-hidden', !mostrar);
             }
 
             function gyMostrarErrorOnline(claseId) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const error = cont && cont.querySelector('[data-error]');
                 if (error) error.classList.remove('is-hidden');
             }
 
             function gyOcultarErrorOnline(claseId) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const error = cont && cont.querySelector('[data-error]');
                 if (error) error.classList.add('is-hidden');
             }
 
             function gyMostrarPortadaOnline(claseId, modo) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const portada = cont && cont.querySelector('[data-cover]');
                 if (!portada) return;
                 portada.classList.remove('is-hidden');
@@ -6103,7 +6632,7 @@
             }
 
             function gyOcultarPortadaOnline(claseId) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const portada = cont && cont.querySelector('[data-cover]');
                 if (portada) {
                     portada.classList.add('is-hidden');
@@ -6113,7 +6642,7 @@
 
             function gyPintarControlesOnline(claseId) {
                 const estado = gyEstadoOnline(claseId);
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 if (!estado || !cont) return;
                 const btnToggle = cont.querySelector('[data-accion="toggle"]');
                 if (btnToggle) {
@@ -6133,16 +6662,15 @@
                     progreso.value = String(pct);
                     progreso.style.setProperty('--gy-progress', pct.toFixed(2) + '%');
                 }
-                const btnFull = cont.querySelector('.gy-player-full-btn');
-                if (btnFull) {
-                    const jugador = cont.querySelector('.gy-player');
-                    const lleno = !!(jugador && jugador.classList.contains('gy-player--full'));
+                const jugador = cont.querySelector('.gy-player');
+                const lleno = !!(jugador && jugador.classList.contains('gy-player--full'));
+                cont.querySelectorAll('[data-accion="full"]').forEach(function (btnFull) {
                     btnFull.innerHTML = gyIcono(lleno ? 'compress' : 'expand');
                     btnFull.setAttribute('aria-label', lleno ? nTr('onlinePlayerExitFull') : nTr('onlinePlayerFull'));
-                }
+                });
             }
 
-            // v18.29: mantener la pantalla encendida mientras se reproduce la
+            // v18.30: mantener la pantalla encendida mientras se reproduce la
             // clase (si el WebView soporta Screen Wake Lock). Siempre best-effort.
             async function gyPedirWakeLock(estado) {
                 try {
@@ -6163,7 +6691,7 @@
                 if (!estado) return;
                 clearTimeout(estado.timerControles);
                 estado.timerControles = setTimeout(function () {
-                    const cont = document.getElementById('online-player-' + claseId);
+                    const cont = gyContenedorOnline(claseId);
                     const jugador = cont && cont.querySelector('.gy-player');
                     if (jugador && estado.reproduciendo) jugador.classList.add('gy-player--idle');
                 }, 3200);
@@ -6171,16 +6699,16 @@
 
             function gyMostrarControlesOnline(claseId) {
                 const estado = gyEstadoOnline(claseId);
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const jugador = cont && cont.querySelector('.gy-player');
                 if (jugador) jugador.classList.remove('gy-player--idle');
                 if (estado) clearTimeout(estado.timerControles);
             }
 
-            // v18.29: respaldo cuando el WebView exige un gesto real del usuario
+            // v18.30: respaldo cuando el WebView exige un gesto real del usuario
             // para arrancar el vídeo (play programático bloqueado).
             function gyPintarGestoOnline(claseId, mostrar) {
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const jugador = cont && cont.querySelector('.gy-player');
                 const pista = cont && cont.querySelector('[data-gesture]');
                 if (jugador) jugador.classList.toggle('gy-player--gesture', !!mostrar);
@@ -6189,7 +6717,7 @@
 
             function gyCrearIframeOnline(claseId) {
                 const estado = gyEstadoOnline(claseId);
-                const cont = document.getElementById('online-player-' + claseId);
+                const cont = gyContenedorOnline(claseId);
                 const media = cont && cont.querySelector('.gy-player-media');
                 if (!estado || !media || estado.creando) return;
                 const videoId = gyDecodificarVideo(estado.codificado);
@@ -6270,16 +6798,100 @@
                 gyReproducirOnline(claseId);
             }
 
-            function gyAlternarPantallaOnline(claseId) {
-                const cont = document.getElementById('online-player-' + claseId);
+            let gySavedNativeScrollTop = 0;
+
+            function gyLimpiarEstadoPantallaCompletaGlobal() {
+                document.documentElement.classList.remove('gy-video-fullscreen');
+                document.body.classList.remove('gy-video-fullscreen');
+                document.body.style.overflow = '';
+                try {
+                    if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === 'function') {
+                        window.screen.orientation.unlock();
+                    }
+                } catch (_) {}
+                const contentEl = document.querySelector('.native-content');
+                if (contentEl && gySavedNativeScrollTop > 0) {
+                    const restoreY = gySavedNativeScrollTop;
+                    gySavedNativeScrollTop = 0;
+                    requestAnimationFrame(function () { contentEl.scrollTop = restoreY; });
+                }
+            }
+
+            function gyAlternarPantallaOnline(claseId, forzarEstado, autoPorGiro = false) {
+                const estado = gyEstadoOnline(claseId);
+                const cont = gyContenedorOnline(claseId);
                 const jugador = cont && cont.querySelector('.gy-player');
                 if (!jugador) return;
-                const lleno = jugador.classList.toggle('gy-player--full');
-                document.body.style.overflow = lleno ? 'hidden' : '';
+                const yaLleno = jugador.classList.contains('gy-player--full');
+                const lleno = typeof forzarEstado === 'boolean' ? forzarEstado : !yaLleno;
+                if (lleno === yaLleno) return;
+
+                if (lleno) {
+                    const contentEl = document.querySelector('.native-content');
+                    if (contentEl) gySavedNativeScrollTop = contentEl.scrollTop || 0;
+                    jugador.classList.add('gy-player--full');
+                    document.documentElement.classList.add('gy-video-fullscreen');
+                    document.body.classList.add('gy-video-fullscreen');
+                    document.body.style.overflow = 'hidden';
+                    if (estado) estado.autoFullPorGiro = !!autoPorGiro;
+                    if (!autoPorGiro && estado && !estado.vertical) {
+                        try {
+                            if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+                                window.screen.orientation.lock('landscape').catch(function () {});
+                            }
+                        } catch (_) {}
+                    }
+                } else {
+                    jugador.classList.remove('gy-player--full');
+                    if (estado) estado.autoFullPorGiro = false;
+                    gyLimpiarEstadoPantallaCompletaGlobal();
+                }
+
                 gyPintarControlesOnline(claseId);
                 gyMostrarControlesOnline(claseId);
                 if (lleno) gyProgramarOcultarControlesOnline(claseId);
             }
+
+            window.__salirPantallaCompletaOnline = function () {
+                let salio = false;
+                gyOnlinePlayers.forEach(function (estado) {
+                    const cont = gyContenedorOnline(estado.claseId);
+                    const jugador = cont && cont.querySelector('.gy-player');
+                    if (jugador && jugador.classList.contains('gy-player--full')) {
+                        gyAlternarPantallaOnline(estado.claseId, false, false);
+                        salio = true;
+                    }
+                });
+                if (!salio && document.body.classList.contains('gy-video-fullscreen')) {
+                    gyLimpiarEstadoPantallaCompletaGlobal();
+                    salio = true;
+                }
+                return salio;
+            };
+
+            // Adaptación automática al girar el móvil entre vertical y horizontal
+            (function initGyOnlineOrientationSync() {
+                if (window.__gyOnlineOrientBound) return;
+                window.__gyOnlineOrientBound = true;
+                const handleOrientation = function () {
+                    const isLandscape = window.innerWidth > window.innerHeight;
+                    gyOnlinePlayers.forEach(function (estado) {
+                        const cont = gyContenedorOnline(estado.claseId);
+                        const jugador = cont && cont.querySelector('.gy-player');
+                        if (!jugador) return;
+                        const yaLleno = jugador.classList.contains('gy-player--full');
+                        if (isLandscape && estado.reproduciendo && !yaLleno) {
+                            gyAlternarPantallaOnline(estado.claseId, true, true);
+                        } else if (!isLandscape && yaLleno && estado.autoFullPorGiro) {
+                            gyAlternarPantallaOnline(estado.claseId, false, false);
+                        }
+                    });
+                };
+                if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                    window.addEventListener('orientationchange', function () { setTimeout(handleOrientation, 120); });
+                    window.addEventListener('resize', handleOrientation);
+                }
+            })();
 
             function gyAccionOnline(claseId, accion) {
                 const estado = gyEstadoOnline(claseId);
@@ -6343,6 +6955,7 @@
                 const profe = cont.dataset.profe || '';
                 const estado = {
                     claseId: claseId,
+                    cont: cont,
                     titulo: titulo,
                     profe: profe,
                     codificado: cont.dataset.video || '',
@@ -6363,6 +6976,7 @@
                     timerGesto: null,
                     reanudarEn: 0,
                     reanudarAutoplay: false,
+                    autoFullPorGiro: false,
                     wakeLock: null
                 };
                 // Retomar donde lo dejó (progreso guardado en el dispositivo).
@@ -6377,6 +6991,7 @@
                     <div class="gy-player ${vertical ? 'gy-player--vertical' : ''}" data-clase="${escapeHtmlNat(claseId)}">
                         <div class="gy-player-stage">
                             <div class="gy-player-media"></div>
+                            <div class="gy-player-tapzone" data-tapzone></div>
                             <div class="gy-player-gesture-hint is-hidden" data-gesture>${escapeHtmlNat(getNativeLang() === 'en' ? 'Tap ▶ on the video to start' : 'Toca ▶ en el vídeo para empezar')}</div>
                             <div class="gy-player-top">
                                 <span class="gy-player-brand">GEN YOGA</span>
@@ -6412,22 +7027,33 @@
                     <button type="button" class="a-link" style="margin-top:8px" data-accion="close">${nTr('onlineHideBtn')}</button>
                 `;
                 cont.oncontextmenu = function () { return false; };
-                cont.addEventListener('click', function (evento) {
-                    const boton = evento.target && evento.target.closest ? evento.target.closest('[data-accion]') : null;
-                    if (boton && cont.contains(boton)) {
-                        gyAccionOnline(claseId, boton.dataset.accion);
-                        return;
-                    }
-                    if (evento.target && evento.target.closest && evento.target.closest('.gy-player-controls')) return;
-                    const jugador = cont.querySelector('.gy-player');
-                    if (!jugador) return;
-                    if (jugador.classList.contains('gy-player--idle')) {
-                        gyMostrarControlesOnline(claseId);
-                        gyProgramarOcultarControlesOnline(claseId);
-                    } else if (estado.reproduciendo) {
-                        jugador.classList.add('gy-player--idle');
-                    }
-                });
+                if (!cont.dataset.gyClickBound) {
+                    cont.dataset.gyClickBound = '1';
+                    cont.addEventListener('click', function (evento) {
+                        const activeId = String(cont.dataset.clase || '');
+                        const st = gyEstadoOnline(activeId);
+                        const boton = evento.target && evento.target.closest ? evento.target.closest('[data-accion]') : null;
+                        if (boton && cont.contains(boton)) {
+                            evento.preventDefault();
+                            evento.stopPropagation();
+                            gyAccionOnline(activeId, boton.dataset.accion);
+                            return;
+                        }
+                        if (evento.target && evento.target.closest && evento.target.closest('.gy-player-controls')) return;
+                        const tapzone = evento.target && evento.target.closest ? evento.target.closest('[data-tapzone]') : null;
+                        if (!tapzone) return;
+                        evento.preventDefault();
+                        evento.stopPropagation();
+                        const jugador = cont.querySelector('.gy-player');
+                        if (!jugador) return;
+                        if (jugador.classList.contains('gy-player--idle')) {
+                            gyMostrarControlesOnline(activeId);
+                            gyProgramarOcultarControlesOnline(activeId);
+                        } else if (st && st.reproduciendo) {
+                            jugador.classList.add('gy-player--idle');
+                        }
+                    });
+                }
                 const progreso = cont.querySelector('[data-progress]');
                 if (progreso) progreso.addEventListener('input', function () {
                     const st = gyEstadoOnline(claseId);
@@ -6477,13 +7103,13 @@
                 }
                 document.querySelectorAll('.gy-player-slot[data-clase="' + claseId + '"]').forEach(function (slot) {
                     const jugador = slot.querySelector('.gy-player');
-                    if (jugador && jugador.classList.contains('gy-player--full')) document.body.style.overflow = '';
+                    if (jugador && jugador.classList.contains('gy-player--full')) gyLimpiarEstadoPantallaCompletaGlobal();
                     slot.classList.add('hidden');
                     slot.innerHTML = '';
                 });
                 if (cont) {
                     const jugador = cont.querySelector('.gy-player');
-                    if (jugador && jugador.classList.contains('gy-player--full')) document.body.style.overflow = '';
+                    if (jugador && jugador.classList.contains('gy-player--full')) gyLimpiarEstadoPantallaCompletaGlobal();
                     cont.classList.add('hidden');
                     cont.innerHTML = '';
                 }
@@ -6496,7 +7122,7 @@
                 });
             };
 
-            // v18.29: estado de los reproductores visibles para poder remontarlos
+            // v18.30: estado de los reproductores visibles para poder remontarlos
             // tras un repintado de la pantalla sin perder el minuto visto.
             window.__reproductoresOnlineAbiertos = function () {
                 const abiertos = [];
@@ -7268,10 +7894,10 @@
             async function loadNativeUserData() {
                 if (!nativeSupa || !currentUser) return;
                 try {
-                    const [profRes, packsRes, monthlyRes, unlimitedRes, resRes, cfgLimitRes] = await Promise.all([
+                    const [profRes, packsRes, monthlyRes, unlimitedRes, resRes, cfgLimitRes, resPsicoRes, resNutriRes] = await Promise.all([
                         nativeSupa
                             .from('profiles')
-                            .select('id, nombre, apellidos, email, bonos, bono_mensual_activo, bono_mensual_inicio, bono_mensual_fin, saldo_clases_gratis')
+                            .select('id, nombre, apellidos, email, bonos, bono_mensual_activo, bono_mensual_inicio, bono_mensual_fin, saldo_clases_gratis, saldo_psicologia, saldo_nutricion, saldo_grupal')
                             .eq('id', currentUser.id)
                             .maybeSingle(),
                         nativeSupa
@@ -7300,7 +7926,19 @@
                             .from('configuracion')
                             .select('clave, valor')
                             .eq('clave', 'horas_limite_cancelacion')
-                            .maybeSingle()
+                            .maybeSingle(),
+                        nativeSupa
+                            .from('reservas_psicologia')
+                            .select('id, estado, clase_id, clases!inner(id, nombre, fecha_inicio, fecha_fin, tipo_clase, duracion_minutos, capacidad_max, descripcion, profesor2_id, profesionales(nombre))')
+                            .eq('user_id', currentUser.id)
+                            .eq('estado', 'confirmada')
+                            .gte('clases.fecha_inicio', new Date().toISOString()),
+                        nativeSupa
+                            .from('reservas_nutricion')
+                            .select('id, estado, clase_id, clases!inner(id, nombre, fecha_inicio, fecha_fin, tipo_clase, duracion_minutos, capacidad_max, descripcion, profesor2_id, profesionales(nombre))')
+                            .eq('user_id', currentUser.id)
+                            .eq('estado', 'confirmada')
+                            .gte('clases.fecha_inicio', new Date().toISOString())
                     ]);
 
                     if (cfgLimitRes && !cfgLimitRes.error && cfgLimitRes.data?.valor != null) {
@@ -7315,6 +7953,10 @@
                     userNativeMonthlyPeriods = (!monthlyRes?.error && Array.isArray(monthlyRes?.data)) ? monthlyRes.data : [];
                     userNativeUnlimitedPeriods = (!unlimitedRes?.error && Array.isArray(unlimitedRes?.data)) ? unlimitedRes.data : [];
                     userReservations = (!resRes?.error && Array.isArray(resRes?.data)) ? resRes.data : [];
+                    userConsultationBookings = [
+                        ...((!resPsicoRes?.error && Array.isArray(resPsicoRes?.data)) ? resPsicoRes.data : []),
+                        ...((!resNutriRes?.error && Array.isArray(resNutriRes?.data)) ? resNutriRes.data : [])
+                    ];
                     await attachIndexProfesor2(userReservations);
 
                     if (window.gyNotifications && currentUser?.id) {
@@ -7510,11 +8152,11 @@
                     const start = new Date();
                     start.setHours(0, 0, 0, 0);
                     const end = new Date(start);
-                    end.setDate(end.getDate() + 10);
+                    end.setDate(end.getDate() + 60);
 
                     const { data: clases, error } = await nativeSupa
                         .from('clases')
-                        .select('id, nombre, fecha_inicio, fecha_fin, capacidad_max, duracion_minutos, tipo_clase, es_especial, profesor2_id, profesionales(nombre, foto_url)')
+                        .select('id, nombre, descripcion, fecha_inicio, fecha_fin, capacidad_max, duracion_minutos, tipo_clase, es_especial, profesor2_id, profesionales(nombre, foto_url)')
                         .eq('activa', true)
                         .gte('fecha_inicio', start.toISOString())
                         .lt('fecha_inicio', end.toISOString())
@@ -7522,19 +8164,20 @@
 
                     if (error) throw error;
                     await attachIndexProfesor2(clases);
-                    // Las consultas (psicología, nutrición, ayurveda, grupales) se
-                    // gestionan en la pestaña CONSULTAS: no se listan en CLASES.
+                    // Separar clases de Yoga (pestaña CLASES) y huecos de consulta (pestaña CONSULTAS)
                     allWeeklyClasses = (clases || []).filter(c => !esConsultaNativaApp(c));
+                    allConsultationSlots = (clases || []).filter(c => esConsultaNativaApp(c));
                     nativeScheduleLoadedOnce = true;
                     nativeScheduleError = false;
 
-                    const ids = allWeeklyClasses.map(c => c.id);
+                    const allLoaded = [...allWeeklyClasses, ...allConsultationSlots];
+                    const ids = allLoaded.map(c => c.id);
                     if (ids.length > 0) {
                         try {
                             const { data: occRows } = await nativeSupa.rpc('obtener_ocupacion_clases', { p_clase_ids: ids });
                             const occMap = {};
                             (occRows || []).forEach(r => { occMap[r.clase_id] = Number(r.ocupadas) || 0; });
-                            allWeeklyClasses.forEach(c => {
+                            allLoaded.forEach(c => {
                                 const occ = occMap[c.id] || 0;
                                 c.ocupadas = occ;
                                 c.plazas_libres = Math.max(0, (c.capacidad_max || 10) - occ);
@@ -7769,7 +8412,7 @@
         })();
 
     </script>
-    <script src="version-badge.js?v=18.29" defer></script>
+    <script src="version-badge.js?v=18.30" defer></script>
 </body>
 
 </html>

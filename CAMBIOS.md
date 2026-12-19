@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.30.0 — 19 dic 2026 · Desarrollo
+
+- **Descripción:** Dashboard (ocupación de pago Yoga, tasa repite y abandono Bienvenida vs Global), notificaciones inteligentes de retorno, sistema RGPD digital y papel, navegación multi-semana en Clases, calendario y reserva de huecos en Consultas, sesiones Isabel como Consulta Nutrición y reproductor de vídeo vertical/horizontal sin barra duplicada (ámbito: app-dashboard)
+- **Validación:** npm test
+- **Tag:** `v18.30`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.30.0.md`
+
 ## v18.29.0 — 16 dic 2026 · Desarrollo
 
 - **Descripción:** Biblioteca de Clases Online estilo Down Dog/Alo/Glo (constructor de practica, filtros, colecciones, favoritas y progreso), pestana Online con Bono Digital en Tarifas y modalidad presencial/online en Consultas (ámbito: clases)

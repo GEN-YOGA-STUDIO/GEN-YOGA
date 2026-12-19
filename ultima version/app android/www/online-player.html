@@ -4,12 +4,12 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="application-version" content="18.29" />
+    <meta name="application-version" content="18.30" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.29" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.29" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.30" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.30" />
     <title>GEN Yoga · Reproductor</title>
     <style>
         html,
@@ -20,6 +20,8 @@
             height: 100%;
             background: #000;
             overflow: hidden;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         #gy-relay-player,
@@ -145,12 +147,11 @@
                             iv_load_policy: 3,
                             disablekb: 1,
                             fs: 0,
-                            // v18.29: los controles de YouTube existen como
-                            // respaldo para arrancar con un gesto real cuando
-                            // el WebView bloquea el play programático; la app
-                            // los tapa con su interfaz y solo cede el toque en
-                            // ese caso (gy-player--gesture).
-                            controls: 1,
+                            // Controles de YouTube desactivados (controls: 0) para
+                            // evitar doble barra de reproducción sobre la interfaz GEN.
+                            // Si el WebView exige gesto inicial (gy-player--gesture), YouTube
+                            // muestra solo su botón central de inicio y nunca la barra inferior.
+                            controls: 0,
                             autoplay: 1,
                             enablejsapi: 1,
                             origin: window.location.origin

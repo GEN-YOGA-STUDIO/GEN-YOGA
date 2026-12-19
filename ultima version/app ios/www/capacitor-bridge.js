@@ -240,6 +240,13 @@
           return true;
         }
       }
+      if (document.body && document.body.classList.contains('gy-video-fullscreen') &&
+          typeof window.__salirPantallaCompletaOnline === 'function') {
+        if (window.__salirPantallaCompletaOnline()) return true;
+      }
+      if (typeof window.__cerrarReproductorOnlineVisible === 'function') {
+        if (window.__cerrarReproductorOnlineVisible()) return true;
+      }
       if (typeof window.closeNativeBookedSheet === 'function') {
         var bookedSheet = document.getElementById('native-booked-sheet');
         if (bookedSheet && bookedSheet.classList.contains('open')) {
@@ -1322,7 +1329,9 @@
     tokenUser: 'gy_push_token_user',
     optOut: 'gy_notif_user_opt_out',
     primedPrompted: 'gy_notif_primed_prompted',
-    scheduledIds: 'gy_scheduled_reminder_ids'
+    scheduledIds: 'gy_scheduled_reminder_ids',
+    smartComebackIds: 'gy_scheduled_smart_comeback_ids',
+    smartComebackOptOut: 'gy_notif_smart_comeback_opt_out'
   };
 
   function getOrCreateDeviceInstallId() {
@@ -1386,6 +1395,8 @@
         route = 'perfil';
       } else if (claseId) {
         route = 'clase';
+      } else if (notifType === 'smart_comeback') {
+        route = claseId ? 'clase' : 'clases';
       } else if (notifType === 'studio_update') {
         route = 'clases';
       } else {
@@ -1458,6 +1469,17 @@
           vibration: true,
           lights: true,
           lightColor: '#AB593D'
+        },
+        {
+          id: 'smart_comeback',
+          name: en ? 'Personalized practice nudges' : 'Sugerencias personalizadas de práctica',
+          description: en
+            ? 'Tailored reminders based on your yoga habits when it has been a while since your last class.'
+            : 'Recordatorios adaptados a tus hábitos cuando llevas un tiempo sin venir a clase.',
+          importance: 3,
+          visibility: 1,
+          vibration: false,
+          lights: false
         }
       ];
       for (var i = 0; i < channels.length; i++) {
@@ -1622,6 +1644,262 @@
         }
       } catch (e) {}
       try { localStorage.removeItem(NOTIF_STORAGE.scheduledIds); } catch (e) {}
+      try { localStorage.removeItem(NOTIF_STORAGE.smartComebackIds); } catch (e) {}
+    }
+
+    function isSmartComebackOptedOut() {
+      try { return localStorage.getItem(NOTIF_STORAGE.smartComebackOptOut) === '1'; } catch (e) { return false; }
+    }
+
+    function buildSmartComebackPlan(profile, options) {
+      if (!profile || typeof profile !== 'object') return [];
+      var opts = options || {};
+      var nowMs = typeof opts.nowMs === 'number' && isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+      var en = (opts.lang || activeBridgeLang()) === 'en';
+      var name = String(profile.primer_nombre || '').trim();
+      var nameSuffix = name ? (', ' + name) : '';
+      var totalClases = Number(profile.total_clases || 0);
+      var soloBienvenida = profile.solo_bienvenida === true;
+      var bienvenidaPendiente = profile.tiene_bienvenida_pendiente === true;
+      var tieneIlimitado = profile.tiene_ilimitado === true;
+      var planMensual = String(profile.plan_mensual_activo || '').trim();
+      var bonosDisp = Number(profile.clases_bono_disponibles || 0);
+      var diasCad = (profile.dias_caducidad_bono != null && isFinite(Number(profile.dias_caducidad_bono)))
+        ? Number(profile.dias_caducidad_bono)
+        : null;
+      var cadencia = (profile.cadencia_media_dias != null && isFinite(Number(profile.cadencia_media_dias)) && Number(profile.cadencia_media_dias) > 0)
+        ? Number(profile.cadencia_media_dias)
+        : null;
+      var favClase = String(profile.clase_favorita || '').trim();
+      var favProf = String(profile.profesor_favorito || '').trim();
+      var favDow = (profile.dia_semana_favorito != null && isFinite(Number(profile.dia_semana_favorito)))
+        ? Number(profile.dia_semana_favorito)
+        : null;
+      var favHour = (profile.hora_favorita != null && isFinite(Number(profile.hora_favorita)))
+        ? Number(profile.hora_favorita)
+        : null;
+      var rec = (profile.recomendada && typeof profile.recomendada === 'object') ? profile.recomendada : null;
+      var recNombre = rec && rec.nombre ? String(rec.nombre).trim() : (favClase || 'Yoga');
+      var recProf = rec && rec.profesor ? String(rec.profesor).trim() : favProf;
+      var recClaseId = rec && rec.clase_id ? String(rec.clase_id) : '';
+
+      // 1. Umbral adaptativo según el perfil y cadencia real del alumno
+      var thresholdDays = 10;
+      var persona = 'habit_comeback';
+      if (bienvenidaPendiente && totalClases === 0) {
+        persona = 'welcome_unused';
+        thresholdDays = 4;
+      } else if (soloBienvenida) {
+        persona = 'welcome_followup';
+        thresholdDays = 5;
+      } else if (bonosDisp > 0 && diasCad !== null && diasCad <= 10) {
+        persona = 'expiring_credits';
+        thresholdDays = 3;
+      } else if (tieneIlimitado || planMensual || bonosDisp > 0) {
+        persona = 'active_pass';
+        thresholdDays = cadencia ? Math.min(14, Math.max(5, Math.round(cadencia * 1.5))) : 7;
+      } else if (cadencia) {
+        persona = 'habit_comeback';
+        thresholdDays = Math.min(21, Math.max(6, Math.round(cadencia * 1.6)));
+      }
+
+      // 2. Ancla temporal: si tiene clase futura reservada, el contador arranca DESPUÉS de esa clase
+      var anchorMs = nowMs;
+      if (profile.tiene_futura && profile.proxima_clase_reservada) {
+        var nextMs = Date.parse(profile.proxima_clase_reservada);
+        if (isFinite(nextMs) && nextMs > nowMs) anchorMs = nextMs;
+      } else if (profile.ultima_clase) {
+        var lastMs = Date.parse(profile.ultima_clase);
+        if (isFinite(lastMs)) anchorMs = lastMs;
+      }
+
+      // Hora respetuosa adaptada a su franja habitual (entre 10:00 y 19:00, nunca de noche)
+      var targetHour = 18;
+      if (favHour !== null) {
+        if (favHour < 13) targetHour = Math.max(10, Math.min(12, favHour));
+        else targetHour = Math.max(11, Math.min(19, favHour - 2));
+      }
+
+      function adjustToFriendlyHour(ms) {
+        var d = new Date(ms);
+        d.setHours(targetHour, 15, 0, 0);
+        if (d.getTime() < nowMs + 24 * 3600000) {
+          d.setDate(d.getDate() + 1);
+          d.setHours(targetHour, 15, 0, 0);
+        }
+        return d.getTime();
+      }
+
+      var rawFire1 = Math.max(nowMs + 24 * 3600000, anchorMs + thresholdDays * 86400000);
+      var fire1Ms = adjustToFriendlyHour(rawFire1);
+      var fire2Ms = adjustToFriendlyHour(fire1Ms + 10 * 86400000);
+
+      var dayNamesEs = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+      var dayNamesEn = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+      var dayLabel = (favDow !== null && favDow >= 0 && favDow <= 6)
+        ? (en ? dayNamesEn[favDow] : dayNamesEs[favDow])
+        : '';
+      var franjaLabel = favHour !== null
+        ? (favHour < 14 ? (en ? 'mornings' : 'mañanas') : (en ? 'evenings' : 'tardes'))
+        : '';
+
+      // 3. Copy personalizado según persona y hábitos reales
+      var msg1 = { title: '', body: '' };
+      var msg2 = { title: '', body: '' };
+
+      if (persona === 'welcome_unused') {
+        msg1.title = en ? ('Your free welcome class is waiting' + nameSuffix) : ('Tu clase de bienvenida te espera' + nameSuffix);
+        msg1.body = en
+          ? ('You still have your free welcome session available. Book ' + recNombre + ' and try GEN Yoga.')
+          : ('Aún tienes tu clase gratuita disponible. Reserva ' + recNombre + ' y ven a probar GEN Yoga.');
+        msg2.title = en ? 'Ready for your first yoga session?' : '¿Te apuntas a tu primera clase?';
+        msg2.body = en
+          ? ('Your welcome pass is ready whenever you want to join us at GEN Yoga.')
+          : ('Tu bono de bienvenida sigue activo para cuando quieras reservar tu primera esterilla.');
+      } else if (persona === 'welcome_followup') {
+        msg1.title = en ? ('Shall we repeat on the mat' + nameSuffix + '?') : ('¿Repetimos en la esterilla' + nameSuffix + '?');
+        msg1.body = en
+          ? ('We loved having you in ' + (favClase || 'class') + '. ' + recNombre + (recProf ? ' with ' + recProf : '') + ' has open spots.')
+          : ('Nos encantó verte en ' + (favClase || 'tu clase de bienvenida') + '. Tienes ' + recNombre + (recProf ? ' con ' + recProf : '') + ' disponible para volver.');
+        msg2.title = en ? ('Keep your practice going' + nameSuffix) : ('Tu momento de calma te espera' + nameSuffix);
+        msg2.body = en
+          ? ('Reserve your next ' + recNombre + ' session in seconds from the app.')
+          : ('Vuelve a reservar tu próxima clase de ' + recNombre + ' en segundos desde la app.');
+      } else if (persona === 'expiring_credits') {
+        msg1.title = en ? ('Your class credits expire soon' + nameSuffix) : ('Tus clases de bono caducan pronto' + nameSuffix);
+        msg1.body = en
+          ? ('You have ' + bonosDisp + ' class' + (bonosDisp === 1 ? '' : 'es') + ' left (expires in ' + diasCad + 'd). Book ' + recNombre + ' so you do not lose them.')
+          : ('Te quedan ' + bonosDisp + (bonosDisp === 1 ? ' clase' : ' clases') + ' en tu bono (caduca en ' + diasCad + ' días). Reserva ' + recNombre + ' para aprovecharlo.');
+        msg2.title = en ? 'Don’t let your classes expire' : 'Aprovecha tus clases disponibles';
+        msg2.body = en
+          ? ('There are open spots in ' + recNombre + ' this week. Reserve your mat now.')
+          : ('Hay plazas abiertas en ' + recNombre + ' esta semana. Reserva tu esterilla ahora.');
+      } else if (persona === 'active_pass') {
+        if (tieneIlimitado) {
+          msg1.title = en ? ('Make the most of your Unlimited Pass' + nameSuffix) : ('Aprovecha tu Mes Ilimitado' + nameSuffix);
+          msg1.body = en
+            ? ('It has been a few days since your last session. ' + recNombre + (recProf ? ' with ' + recProf : '') + ' is waiting for you.')
+            : ('Hace unos días que no pasas por el estudio. ' + recNombre + (recProf ? ' con ' + recProf : '') + ' te espera esta semana.');
+        } else if (planMensual) {
+          msg1.title = en ? ('Your monthly yoga classes are waiting' + nameSuffix) : ('Tu ritmo semanal de yoga te espera' + nameSuffix);
+          msg1.body = en
+            ? ('Keep your weekly habit alive with ' + recNombre + (recProf ? ' (' + recProf + ')' : '') + '.')
+            : ('Mantén tu rutina esta semana reservando ' + recNombre + (recProf ? ' con ' + recProf : '') + '.');
+        } else {
+          msg1.title = en ? ('You have ' + bonosDisp + ' class' + (bonosDisp === 1 ? '' : 'es') + ' ready' + nameSuffix) : ('Tienes ' + bonosDisp + (bonosDisp === 1 ? ' clase disponible' : ' clases disponibles') + nameSuffix);
+          msg1.body = en
+            ? ('Time to get back on the mat? ' + recNombre + (recProf ? ' with ' + recProf : '') + ' has open spots.')
+            : ('¿Volvemos a la esterilla? Tienes plazas abiertas en ' + recNombre + (recProf ? ' con ' + recProf : '') + '.');
+        }
+        msg2.title = en ? ('We miss you at GEN Yoga' + nameSuffix) : ('Te echamos de menos en la esterilla' + nameSuffix);
+        msg2.body = en
+          ? ('Book your next ' + recNombre + ' session in one tap.')
+          : ('Reserva tu próxima clase de ' + recNombre + ' en un toque.');
+      } else {
+        msg1.title = en ? ('We miss you in ' + recNombre + nameSuffix) : ('Te echamos de menos en ' + recNombre + nameSuffix);
+        var habitHintEs = (dayLabel && franjaLabel)
+          ? ('Sueles venir los ' + dayLabel + ' por las ' + franjaLabel + '. ')
+          : (dayLabel ? ('Sueles practicar los ' + dayLabel + '. ') : '');
+        var habitHintEn = (dayLabel && franjaLabel)
+          ? ('You usually practice on ' + dayLabel + ' (' + franjaLabel + '). ')
+          : (dayLabel ? ('You usually practice on ' + dayLabel + '. ') : '');
+        msg1.body = en
+          ? (habitHintEn + recNombre + (recProf ? ' with ' + recProf : '') + ' has open spots for you.')
+          : (habitHintEs + 'Hay plazas abiertas en ' + recNombre + (recProf ? ' con ' + recProf : '') + ' para retomar tu práctica.');
+        msg2.title = en ? ('Time to reconnect on the mat' + nameSuffix) : ('Vuelve a tu momento de yoga' + nameSuffix);
+        msg2.body = en
+          ? ('Check this week’s schedule and reserve your favorite class at GEN Yoga.')
+          : ('Consulta los horarios de esta semana y reserva tu clase favorita en GEN Yoga.');
+      }
+
+      var uid = String(profile.user_id || activeUserId || 'me');
+      return [
+        {
+          id: hashPositiveInt('smart_comeback:1:' + uid),
+          title: msg1.title,
+          body: msg1.body,
+          channelId: 'smart_comeback',
+          smallIcon: 'ic_stat_genyoga',
+          iconColor: '#AB593D',
+          isExactNotification: false,
+          schedule: { at: new Date(fire1Ms), allowWhileIdle: true },
+          extra: {
+            route: recClaseId ? 'clase' : 'clases',
+            tab: 'clases',
+            clase_id: recClaseId,
+            notification_type: 'smart_comeback',
+            persona: persona,
+            step: 1
+          }
+        },
+        {
+          id: hashPositiveInt('smart_comeback:2:' + uid),
+          title: msg2.title,
+          body: msg2.body,
+          channelId: 'smart_comeback',
+          smallIcon: 'ic_stat_genyoga',
+          iconColor: '#AB593D',
+          isExactNotification: false,
+          schedule: { at: new Date(fire2Ms), allowWhileIdle: true },
+          extra: {
+            route: 'clases',
+            tab: 'clases',
+            clase_id: '',
+            notification_type: 'smart_comeback',
+            persona: persona,
+            step: 2
+          }
+        }
+      ];
+    }
+
+    async function cancelSmartComebackReminders() {
+      if (!native || !plugins.Local) return;
+      try {
+        var prevRaw = localStorage.getItem(NOTIF_STORAGE.smartComebackIds);
+        var prevIds = prevRaw ? JSON.parse(prevRaw) : [];
+        if (Array.isArray(prevIds) && prevIds.length > 0 && typeof plugins.Local.cancel === 'function') {
+          await plugins.Local.cancel({
+            notifications: prevIds.map(function (id) { return { id: Number(id) }; })
+          });
+        }
+      } catch (e) {}
+      try { localStorage.removeItem(NOTIF_STORAGE.smartComebackIds); } catch (e) {}
+    }
+
+    async function syncSmartComebackReminders(profile) {
+      if (!native || !plugins.Local || typeof plugins.Local.schedule !== 'function') {
+        return { scheduled: 0, reason: 'not_native' };
+      }
+      if (isOptedOut() || isSmartComebackOptedOut()) {
+        await cancelSmartComebackReminders();
+        return { scheduled: 0, reason: 'opted_out' };
+      }
+      var perm = await checkPermissionState();
+      if (perm !== 'granted') return { scheduled: 0, reason: 'no_permission' };
+
+      await cancelSmartComebackReminders();
+      var plan = buildSmartComebackPlan(profile);
+      if (!plan || plan.length === 0) return { scheduled: 0, reason: 'empty_plan' };
+
+      try {
+        await ensureChannels();
+        await plugins.Local.schedule({ notifications: plan });
+        localStorage.setItem(NOTIF_STORAGE.smartComebackIds, JSON.stringify(plan.map(function (n) { return n.id; })));
+        return { scheduled: plan.length, persona: plan[0].extra.persona, firstAt: plan[0].schedule.at.toISOString() };
+      } catch (e) {
+        console.warn('[notifications] smart comeback schedule failed:', e);
+        return { scheduled: 0, reason: 'error' };
+      }
+    }
+
+    async function setSmartComebackOptOut(optOut) {
+      try {
+        if (optOut) localStorage.setItem(NOTIF_STORAGE.smartComebackOptOut, '1');
+        else localStorage.removeItem(NOTIF_STORAGE.smartComebackOptOut);
+      } catch (e) {}
+      if (optOut) await cancelSmartComebackReminders();
+      return { smartComebackEnabled: !optOut };
     }
 
     async function syncClassReminders(reservations) {
@@ -1860,6 +2138,10 @@
       bindUserSession: bindUserSession,
       unbindUserSession: unbindUserSession,
       syncClassReminders: syncClassReminders,
+      buildSmartComebackPlan: buildSmartComebackPlan,
+      syncSmartComebackReminders: syncSmartComebackReminders,
+      cancelSmartComebackReminders: cancelSmartComebackReminders,
+      setSmartComebackOptOut: setSmartComebackOptOut,
       cancelAllScheduledReminders: cancelAllScheduledReminders,
       openNotificationSettings: openNotificationSettings,
       consumePendingRoute: function () {
