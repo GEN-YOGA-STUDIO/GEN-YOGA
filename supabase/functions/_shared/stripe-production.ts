@@ -1117,6 +1117,25 @@ export function unixSecondsToIso(value: number | null | undefined): string | nul
   return typeof value === 'number' ? new Date(value * 1000).toISOString() : null
 }
 
+// Compatibilidad Stripe Basil/Dahlia (2025-03-31 / 2026-06-24): en las
+// versiones nuevas de la API current_period_start/end puede venir dentro de
+// items.data[0] en vez de en la raíz de Subscription.
+export function subscriptionPeriodBounds(
+  subscription: Stripe.Subscription | null | undefined,
+): { start: number | null; end: number | null } {
+  if (!subscription) return { start: null, end: null }
+  const firstItem = subscription.items?.data?.[0] as
+    | (Stripe.SubscriptionItem & { current_period_start?: number; current_period_end?: number })
+    | undefined
+  const start = typeof subscription.current_period_start === 'number'
+    ? subscription.current_period_start
+    : (typeof firstItem?.current_period_start === 'number' ? firstItem.current_period_start : null)
+  const end = typeof subscription.current_period_end === 'number'
+    ? subscription.current_period_end
+    : (typeof firstItem?.current_period_end === 'number' ? firstItem.current_period_end : null)
+  return { start, end }
+}
+
 export function validateCheckoutPurchase(
   session: Stripe.Checkout.Session,
   catalog: ValidatedCatalog,

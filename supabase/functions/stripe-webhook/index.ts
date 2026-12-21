@@ -12,6 +12,7 @@ import {
   readProductionConfig,
   stripeObjectId,
   subscriptionIsEntitled,
+  subscriptionPeriodBounds,
   unixSecondsToIso,
   validateCheckoutPurchase,
   validateMonthlySubscription,
@@ -24,6 +25,27 @@ type InvoiceWithBasilParent = Stripe.Invoice & {
       subscription?: string | Stripe.Subscription | null
     } | null
   } | null
+  lines?: {
+    data?: Array<{
+      subscription?: string | Stripe.Subscription | null
+      parent?: {
+        subscription_item_details?: {
+          subscription?: string | Stripe.Subscription | null
+        } | null
+      } | null
+    }>
+  } | null
+}
+
+function extractInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const modernInvoice = invoice as InvoiceWithBasilParent
+  const firstLine = modernInvoice.lines?.data?.[0]
+  return (
+    stripeObjectId(invoice.subscription) ||
+    stripeObjectId(modernInvoice.parent?.subscription_details?.subscription) ||
+    stripeObjectId(firstLine?.subscription) ||
+    stripeObjectId(firstLine?.parent?.subscription_item_details?.subscription)
+  )
 }
 
 serve(async (req) => {
@@ -120,8 +142,8 @@ serve(async (req) => {
         p_currency: session.currency,
         p_payment_status: session.payment_status,
         p_membership_month: purchase.membershipMonth,
-        p_period_start: subscription ? unixSecondsToIso(subscription.current_period_start) : null,
-        p_period_end: subscription ? unixSecondsToIso(subscription.current_period_end) : null,
+        p_period_start: subscription ? unixSecondsToIso(subscriptionPeriodBounds(subscription).start) : null,
+        p_period_end: subscription ? unixSecondsToIso(subscriptionPeriodBounds(subscription).end) : null,
         p_subscription_status: subscription?.status || null,
         p_cancel_at_period_end: subscription?.cancel_at_period_end || false,
         p_livemode: true,
@@ -176,30 +198,34 @@ serve(async (req) => {
       if (piEvErr && piEvErr.code !== '23505') {
         console.warn('Error registrando payment_intent.payment_failed:', piEvErr.message)
       }
-    } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+    } else if (
+      event.type === 'invoice.paid' ||
+      event.type === 'invoice.payment_succeeded' ||
+      event.type === 'invoice.payment_failed'
+    ) {
       const invoice = event.data.object as Stripe.Invoice
       if (!invoice.livemode || invoice.currency.toLowerCase() !== 'eur') {
         throw new HttpError(400, 'La factura no es una factura LIVE en EUR.')
       }
-      if (event.type === 'invoice.paid' && !invoice.paid) {
+      const isPaidEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded'
+      const invoiceIsPaid = invoice.paid === true || invoice.status === 'paid'
+      if (isPaidEvent && !invoiceIsPaid) {
         throw new HttpError(400, 'La factura todavía no está pagada.')
       }
 
       // Basil (2025-03-31) moved this relationship under
-      // invoice.parent.subscription_details.subscription. Keep both paths because
-      // webhook payloads may use a newer shape than our pinned API retrievals.
-      const modernInvoice = invoice as InvoiceWithBasilParent
-      const subscriptionId = stripeObjectId(invoice.subscription) || stripeObjectId(
-        modernInvoice.parent?.subscription_details?.subscription,
-      )
+      // invoice.parent.subscription_details.subscription (o lines[].parent).
+      const subscriptionId = extractInvoiceSubscriptionId(invoice)
       if (!subscriptionId) throw new HttpError(400, 'La factura no está vinculada a una suscripción.')
       const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+      const canonicalEventType = isPaidEvent ? 'invoice.paid' : 'invoice.payment_failed'
       await syncSubscriptionEvent(
         supabase,
         event,
         subscription,
         catalog,
-        event.type === 'invoice.paid' && subscriptionIsEntitled(subscription.status),
+        isPaidEvent && subscriptionIsEntitled(subscription.status),
+        canonicalEventType,
       )
     } else if (
       event.type === 'customer.subscription.updated' ||
@@ -346,22 +372,24 @@ async function syncSubscriptionEvent(
   subscription: Stripe.Subscription,
   catalog: ValidatedCatalog,
   entitled: boolean,
+  eventTypeOverride?: string,
 ): Promise<void> {
   const validated = validateMonthlySubscription(subscription, catalog)
   const customerId = stripeObjectId(subscription.customer)
   if (!customerId) throw new HttpError(400, 'La suscripción no contiene cliente.')
 
+  const bounds = subscriptionPeriodBounds(subscription)
   const { error } = await supabase.rpc('stripe_sync_subscription', {
     p_event_id: event.id,
-    p_event_type: event.type,
+    p_event_type: eventTypeOverride || event.type,
     p_event_created: event.created,
     p_user_id: validated.appUserId,
     p_subscription_id: subscription.id,
     p_customer_id: customerId,
     p_price_id: validated.priceId,
     p_status: subscription.status,
-    p_period_start: unixSecondsToIso(subscription.current_period_start),
-    p_period_end: unixSecondsToIso(subscription.current_period_end),
+    p_period_start: unixSecondsToIso(bounds.start),
+    p_period_end: unixSecondsToIso(bounds.end),
     p_cancel_at_period_end: subscription.cancel_at_period_end,
     p_purchase_type: validated.purchaseType,
     p_entitled: entitled,

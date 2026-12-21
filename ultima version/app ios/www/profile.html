@@ -5333,7 +5333,7 @@
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_legal">Aviso Legal</a> • <a
                                 href="politica-privacidad.html"
                                 class="hover:underline hover:text-cocoa transition" data-i18n="profile_footer_privacy">Política de Privacidad</a></span>
-                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.30.0 | &copy; 2026 Gen Yoga</span>
+                        <span id="app-version-label" class="opacity-90 text-[10px] block mt-1">v18.30.1 | &copy; 2026 Gen Yoga</span>
                     </div>
                 </div>
             </footer>
@@ -12238,7 +12238,8 @@
             // periodo ya pagado (el acceso se conserva hasta period_end).
             const stripeSubPeriodEndMs = userStripeCurrentPeriodEnd ? Date.parse(userStripeCurrentPeriodEnd) : NaN;
             const stripeRenewalEntitledStatuses = new Set(['active', 'trialing', 'past_due']);
-            const stripeHasRecurringSub = stripeRenewalEntitledStatuses.has(userStripeSubscriptionStatus) || !!userStripeSubscriptionId;
+            const stripeTerminatedStatuses = new Set(['canceled', 'incomplete_expired']);
+            const stripeHasRecurringSub = !stripeTerminatedStatuses.has(userStripeSubscriptionStatus) && (stripeRenewalEntitledStatuses.has(userStripeSubscriptionStatus) || !!userStripeSubscriptionId);
             const stripeRenewalCancelled = userStripeCancelAtPeriodEnd && Number.isFinite(stripeSubPeriodEndMs) && stripeSubPeriodEndMs > now && stripeHasRecurringSub;
             const latestMonthlyPeriodEndMs = [...displayInitialPeriods, ...displayMonthlyPeriods, ...displayPeriods]
                 .map(period => Date.parse(period.ends_at))
@@ -12622,6 +12623,7 @@
                 await cargarEntitlementsV69();
                 renderSaldosClienteV69();
                 renderProfileCard(data);
+                sincronizarRenovacionStripeSiToca(data);
 
                 if (STAFF_ROLES.includes(rol)) {
                     isAdmin = false;
@@ -26860,7 +26862,8 @@
                     ${(() => {
                         const finMs = userStripeCurrentPeriodEnd ? Date.parse(userStripeCurrentPeriodEnd) : NaN;
                         const finLabel = Number.isFinite(finMs) ? formatMadridDate(new Date(finMs - 1)) : '';
-                        const activa = ['active', 'trialing', 'past_due'].includes(userStripeSubscriptionStatus) || !!userStripeSubscriptionId;
+                        const terminada = ['canceled', 'incomplete_expired'].includes(userStripeSubscriptionStatus);
+                        const activa = !terminada && (['active', 'trialing', 'past_due'].includes(userStripeSubscriptionStatus) || !!userStripeSubscriptionId);
                         const cancelada = activa && userStripeCancelAtPeriodEnd;
                         let estadoTexto = profileT('profile_subscription_none_short', 'No tienes ninguna suscripción recurrente activa. Tus bonos son de pago único: al caducar no se cobra nada automáticamente.');
                         if (cancelada) {
@@ -38505,6 +38508,73 @@
             return gestionarRenovacionStripe(event, 'reactivate');
         }
 
+        let stripeRenewalSyncInFlight = false;
+        async function sincronizarRenovacionStripeSiToca(profileData) {
+            if (stripeRenewalSyncInFlight || !currentUser?.id || !profileData) return;
+            if (typeof window !== 'undefined' && window.__GENYOGA_CERT_MOCK__) return;
+            const hasSubId = !!(profileData.stripe_subscription_id || userStripeSubscriptionId);
+            const hasCustId = !!(profileData.stripe_customer_id || userStripeCustomerId);
+            if (!hasSubId && !hasCustId) return;
+
+            const nowMs = Date.now();
+            const subEndMs = userStripeCurrentPeriodEnd ? Date.parse(userStripeCurrentPeriodEnd) : NaN;
+            const subStatus = String(userStripeSubscriptionStatus || '').toLowerCase();
+            const hasActiveMonthly = (userMonthlyMembershipPeriods || []).some(p => p?.ends_at && Date.parse(p.ends_at) > nowMs);
+            const hasActiveUnlimited = (userUnlimitedPeriods || []).some(p => p?.ends_at && Date.parse(p.ends_at) > nowMs);
+            const hasAnyActiveMembership = hasActiveMonthly || hasActiveUnlimited;
+
+            // Consultar Stripe en vivo cuando el bono llega a su día 30 (<=24h o vencido),
+            // cuando la suscripción figura activa sin periodo vigente en BD, o cuando el
+            // cliente Stripe no tiene ningún bono activo actual.
+            const nearOrPastDay30 = hasSubId && Number.isFinite(subEndMs) && subEndMs <= (nowMs + 24 * 60 * 60 * 1000);
+            const activeSubMissingPeriod = hasSubId && ['active', 'trialing', 'past_due'].includes(subStatus) && !hasAnyActiveMembership;
+            const customerWithoutActiveBono = hasCustId && !hasAnyActiveMembership;
+            if (!nearOrPastDay30 && !activeSubMissingPeriod && !customerWithoutActiveBono) return;
+
+            const throttleKey = `gy_stripe_sync_${currentUser.id}`;
+            try {
+                const lastRun = Number(sessionStorage.getItem(throttleKey) || 0);
+                if (Number.isFinite(lastRun) && (nowMs - lastRun) < 5 * 60 * 1000) return;
+                sessionStorage.setItem(throttleKey, String(nowMs));
+            } catch (_) { /* sessionStorage opcional */ }
+
+            stripeRenewalSyncInFlight = true;
+            try {
+                const { data: authData, error: authError } = await client.auth.getSession();
+                const session = authData?.session;
+                if (authError || !session?.access_token || session.user?.id !== currentUser.id) return;
+                const { data, error } = await client.functions.invoke('cancel-subscription', {
+                    body: { action: 'sync', app_version: APP_VERSION },
+                    headers: { Authorization: `Bearer ${session.access_token}` }
+                });
+                if (error || data?.ok !== true) return;
+                if (data.period_created === true || data.changed === true) {
+                    const { data: freshProfile } = await client.from('profiles')
+                        .select('bono_mensual_activo, bono_mensual_inicio, bono_mensual_fin, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_current_period_start, stripe_current_period_end, stripe_cancel_at_period_end')
+                        .eq('id', currentUser.id)
+                        .maybeSingle();
+                    if (freshProfile && currentUserProfile) {
+                        Object.assign(currentUserProfile, freshProfile);
+                        userLegacyUnlimitedActive = !!freshProfile.bono_mensual_activo;
+                        userLegacyUnlimitedStart = freshProfile.bono_mensual_inicio;
+                        userLegacyUnlimitedEnd = freshProfile.bono_mensual_fin;
+                        userStripeCustomerId = typeof freshProfile.stripe_customer_id === 'string' ? freshProfile.stripe_customer_id : userStripeCustomerId;
+                        userStripeSubscriptionStatus = typeof freshProfile.stripe_subscription_status === 'string' ? freshProfile.stripe_subscription_status : '';
+                        userStripeSubscriptionId = typeof freshProfile.stripe_subscription_id === 'string' ? freshProfile.stripe_subscription_id : null;
+                        userStripeCancelAtPeriodEnd = freshProfile.stripe_cancel_at_period_end === true;
+                        userStripeCurrentPeriodEnd = freshProfile.stripe_current_period_end || null;
+                    }
+                    await cargarEntitlementsV69();
+                    renderSaldosClienteV69();
+                    renderProfileCard(currentUserProfile || profileData);
+                }
+            } catch (syncErr) {
+                console.warn('Sincronización automática de renovación Stripe omitida:', syncErr?.message || syncErr);
+            } finally {
+                stripeRenewalSyncInFlight = false;
+            }
+        }
+
         // v18.30: descubre en Stripe (solo lectura) si el usuario tiene una
         // suscripción recurrente real aunque su perfil no la tenga sincronizada.
         async function comprobarSuscripcionStripe(event) {
@@ -38548,17 +38618,20 @@
                         const estado = s.cancel_at_period_end ? 'renovación ya cancelada' : 'se renueva automáticamente';
                         return `• ${escapeHtml(s.purchase_type || 'bono')} · ${escapeHtml(estado)}${escapeHtml(fin)}`;
                     }).join('<br>');
+                    const hayCancelable = subs.some(s => !s.cancel_at_period_end);
                     const res = await Swal.fire({
                         icon: 'info',
                         title: 'Suscripción encontrada en Stripe',
-                        html: `<div style="text-align:left;font-size:13px;line-height:1.6">${detalle}<br><br>Si cancelas, mantienes el acceso hasta el final del periodo ya pagado y no se hará ningún cargo más.</div>`,
-                        showCancelButton: true,
-                        confirmButtonText: 'Cancelar la renovación',
+                        html: hayCancelable
+                            ? `<div style="text-align:left;font-size:13px;line-height:1.6">${detalle}<br><br>Si cancelas, mantienes el acceso hasta el final del periodo ya pagado y no se hará ningún cargo más.</div>`
+                            : `<div style="text-align:left;font-size:13px;line-height:1.6">${detalle}<br><br>La renovación automática ya está desactivada en Stripe: mantienes el acceso hasta la fecha indicada y no se hará ningún cargo más.</div>`,
+                        showCancelButton: hayCancelable,
+                        confirmButtonText: hayCancelable ? 'Cancelar la renovación' : 'Cerrar',
                         cancelButtonText: 'Cerrar',
-                        confirmButtonColor: '#b91c1c',
+                        confirmButtonColor: hayCancelable ? '#b91c1c' : '#795244',
                         cancelButtonColor: '#9ca3af'
                     });
-                    if (res.isConfirmed) return gestionarRenovacionStripe(null, 'cancel_at_period_end');
+                    if (hayCancelable && res.isConfirmed) return gestionarRenovacionStripe(null, 'cancel_at_period_end');
                 } else {
                     await Swal.fire({
                         icon: 'info',

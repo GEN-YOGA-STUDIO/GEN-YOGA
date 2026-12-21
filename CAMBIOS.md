@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.30.1 — 21 dic 2026 · Incidencia
+
+- **Descripción:** Autorrenovación Stripe (Dahlia invoice.status + sync en vivo al día 30) y cancelación de suscripción desde perfil (ámbito: bonos)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v18.30.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v18.30.1.md`
+
 ## v18.30.0 — 19 dic 2026 · Desarrollo
 
 - **Descripción:** Dashboard (ocupación de pago Yoga, tasa repite y abandono Bienvenida vs Global), notificaciones inteligentes de retorno, sistema RGPD digital y papel, navegación multi-semana en Clases, calendario y reserva de huecos en Consultas, sesiones Isabel como Consulta Nutrición y reproductor de vídeo vertical/horizontal sin barra duplicada (ámbito: app-dashboard)
