@@ -150,6 +150,32 @@ serve(async (req) => {
       })
       if (error) throw new Error(`Fallo de fulfillment transaccional: ${error.message}`)
 
+      // Si la compra es de un bono recurrente (Inicial/Mensual/Ilimitado) y el
+      // cliente conserva alguna suscripción de Stripe con renovación activa, se
+      // desactiva esa renovación para que no se le cobre dos veces. El bono
+      // nuevo queda como referencia de acceso hasta su caducidad y el aviso de
+      // "bono agotado" invita a renovar. Nunca falla el pago por esto.
+      const esBonoRecurrente =
+        purchase.purchaseType === PURCHASE_TYPES.BONO_INICIAL ||
+        purchase.purchaseType === PURCHASE_TYPES.BONO_MENSUAL ||
+        purchase.purchaseType === PURCHASE_TYPES.BONO_ILIMITADO
+      if (esBonoRecurrente && purchase.appUserId !== 'guest') {
+        try {
+          const nuevoBonoEndMs = Date.parse(String(session.metadata?.ends_at || ''));
+          await desactivarRenovacionBonosAnteriores(
+            stripe,
+            supabase,
+            purchase.appUserId,
+            Number.isFinite(nuevoBonoEndMs) ? nuevoBonoEndMs : null,
+          )
+        } catch (renewErr) {
+          console.error(
+            'Error desactivando la renovación del bono anterior:',
+            renewErr instanceof Error ? renewErr.message : String(renewErr),
+          )
+        }
+      }
+
       // BUG-1: si el taller trae clase, reservar la plaza en el servidor
       // (el cliente puede no volver en el mismo navegador). Nunca falla el pago.
       try {
@@ -396,4 +422,99 @@ async function syncSubscriptionEvent(
     p_livemode: true,
   })
   if (error) throw new Error(`Fallo al sincronizar suscripción: ${error.message}`)
+}
+
+const MEMBERSHIP_PURCHASE_TYPES = new Set(['bono_inicial', 'bono_mensual', 'bono_ilimitado'])
+const TERMINATED_SUBSCRIPTION_STATUSES = new Set(['canceled', 'incomplete_expired'])
+
+// Desactiva la renovación automática (cancel_at_period_end) de las
+// suscripciones de bono del usuario tras comprar un bono nuevo, pero solo las
+// que se cobrarían antes de que caduque el bono recién comprado (doble cobro).
+// Si la renovación cae después, se mantiene: sigue siendo la referencia. El
+// acceso ya pagado se conserva hasta current_period_end.
+// Devuelve cuántas suscripciones se han actualizado.
+async function desactivarRenovacionBonosAnteriores(
+  stripe: ReturnType<typeof createStripeClient>,
+  supabase: ReturnType<typeof createAdminClient>,
+  userId: string,
+  nuevoBonoEndMs: number | null,
+): Promise<number> {
+  const candidates = new Map<string, Stripe.Subscription>()
+
+  try {
+    const byMetadata = await stripe.subscriptions.search({
+      query: `metadata['app_user_id']:'${userId}'`,
+      limit: 100,
+    })
+    byMetadata.data.forEach((sub) => candidates.set(sub.id, sub))
+  } catch (searchErr) {
+    console.warn('Búsqueda de suscripciones por metadata fallida:', searchErr instanceof Error ? searchErr.message : String(searchErr))
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('stripe_customer_id')
+    .eq('id', userId)
+    .maybeSingle()
+  const customerId = stripeObjectId(profile?.stripe_customer_id)
+  if (customerId && /^cus_[A-Za-z0-9]+$/.test(customerId)) {
+    try {
+      const byCustomer = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })
+      byCustomer.data.forEach((sub) => candidates.set(sub.id, sub))
+    } catch (listErr) {
+      console.warn('Listado de suscripciones del cliente fallido:', listErr instanceof Error ? listErr.message : String(listErr))
+    }
+  }
+
+  let deactivated = 0
+  for (const sub of candidates.values()) {
+    const metadata = sub.metadata || {}
+    const isOwnedMembership =
+      metadata.app === 'gen_yoga' &&
+      metadata.app_user_id === userId &&
+      MEMBERSHIP_PURCHASE_TYPES.has(metadata.purchase_type || '')
+    if (!isOwnedMembership) continue
+    if (TERMINATED_SUBSCRIPTION_STATUSES.has(sub.status) || sub.cancel_at_period_end) continue
+
+    // Solo se toca la renovación si su próximo cobro caería antes de que
+    // termine el bono nuevo (solape = doble cobro). Si renueva después,
+    // se conserva tal cual como referencia de renovación.
+    if (Number.isFinite(nuevoBonoEndMs) && nuevoBonoEndMs! > 0) {
+      const subEndMs = (subscriptionPeriodBounds(sub).end || 0) * 1000
+      if (subEndMs > nuevoBonoEndMs!) continue
+    }
+
+    try {
+      const updated = await stripe.subscriptions.update(
+        sub.id,
+        { cancel_at_period_end: true },
+        {
+          idempotencyKey: `genyoga-renewal-off-${sub.id}-${subscriptionPeriodBounds(sub).end || sub.status}`,
+        },
+      )
+      deactivated++
+      // Foto optimista; customer.subscription.updated sigue siendo la fuente
+      // autoritativa y sobrescribe estos campos segundos después.
+      await supabase
+        .from('stripe_subscriptions')
+        .update({ cancel_at_period_end: true, updated_at: new Date().toISOString() })
+        .eq('subscription_id', updated.id)
+      await supabase
+        .from('profiles')
+        .update({ stripe_cancel_at_period_end: true })
+        .eq('id', userId)
+        .eq('stripe_subscription_id', updated.id)
+    } catch (updateErr) {
+      console.warn(
+        'No se pudo desactivar la renovación de la suscripción',
+        sub.id,
+        updateErr instanceof Error ? updateErr.message : String(updateErr),
+      )
+    }
+  }
+
+  if (deactivated > 0) {
+    console.log(`Renovación automática desactivada tras la compra: ${deactivated} suscripción(es) de ${userId}`)
+  }
+  return deactivated
 }
