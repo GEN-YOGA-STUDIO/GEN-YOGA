@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v18.31.0 — 23 dic 2026 · Desarrollo
+
+- **Descripción:** aviso al comprar un bono teniendo ya otro activo: bonos vigentes, fecha de renovación y clases disponibles, sin bloquear la compra (ámbito: bonos)
+- **Validación:** npm test
+- **Tag:** `v18.31`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v18.31.0.md`
+
 ## v18.30.1 — 21 dic 2026 · Incidencia
 
 - **Descripción:** Autorrenovación Stripe (Dahlia invoice.status + sync en vivo al día 30) y cancelación de suscripción desde perfil (ámbito: bonos)
