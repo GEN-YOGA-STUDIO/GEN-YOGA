@@ -215,6 +215,15 @@ serve(async (req) => {
 
     const rawName = isGuest ? (session.customer_details?.name || '').trim() : ''
     const nameParts = rawName.split(/\s+/).filter(Boolean)
+    // Limitar la ventana de devolución de PII de invitados sin sesión JWT:
+    // 2h tras el pago para consultas/talleres (solo pantalla inmediata de retorno)
+    // y 24h para clase suelta pendiente de canje. Evita que un session_id antiguo
+    // en historial o logs exponga email/teléfono indefinidamente.
+    const nowEpochSec = Math.floor(Date.now() / 1000)
+    const sessionAgeSec = Math.max(0, nowEpochSec - (Number(session.created) || 0))
+    const piiWindowSec = (isGuestConsultation || isGuestWorkshop) ? 2 * 3600 : 24 * 3600
+    const allowGuestPii = isGuest && !alreadyRedeemed && sessionAgeSec <= piiWindowSec
+
     // The production v6.17 success page treats every `isGuest` purchase as a
     // yoga class. Keep that page on its generic success state until the v6.18+
     // consultation UI declares support explicitly.
@@ -231,10 +240,10 @@ serve(async (req) => {
       claseId: metadataClaseId(session.metadata),
       tallerBooked,
       fromSource,
-      email: isGuest && !alreadyRedeemed ? (session.customer_details?.email || '') : '',
-      phone: isGuest && !alreadyRedeemed ? (session.customer_details?.phone || '') : '',
-      nombre: isGuest && !alreadyRedeemed ? (nameParts[0] || '') : '',
-      apellidos: isGuest && !alreadyRedeemed ? nameParts.slice(1).join(' ') : '',
+      email: allowGuestPii ? (session.customer_details?.email || '') : '',
+      phone: allowGuestPii ? (session.customer_details?.phone || '') : '',
+      nombre: allowGuestPii ? (nameParts[0] || '') : '',
+      apellidos: allowGuestPii ? nameParts.slice(1).join(' ') : '',
       alreadyRedeemed,
       paymentStatus: 'paid',
       sessionStatus: session.status,

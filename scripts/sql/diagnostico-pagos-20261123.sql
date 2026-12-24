@@ -44,16 +44,16 @@ WHERE checkout_session_id IN (
 )
 ORDER BY created_at DESC;
 
--- D) Perfiles por los emails del parte (para detectar bono en otra cuenta).
+-- D) Perfiles por los emails del parte (reemplazar por los correos reales al ejecutar).
 SELECT 'perfiles' AS bloque,
        pr.id, pr.email, pr.full_name,
        pr.created_at,
        pr.bono_mensual_activo, pr.bono_mensual_fin
 FROM public.profiles pr
 WHERE lower(pr.email) IN (
-  'mercescrigo@gmail.com',
-  'alejandrasancheztebar@gmail.com',
-  'martaprz119@gmail.com'
+  'cliente1@ejemplo.com',
+  'cliente2@ejemplo.com',
+  'cliente3@ejemplo.com'
 )
 ORDER BY pr.email;
 
@@ -64,9 +64,9 @@ SELECT 'todos_los_periodos' AS bloque,
 FROM public.monthly_membership_periods mp
 JOIN public.profiles pr ON pr.id = mp.user_id
 WHERE lower(pr.email) IN (
-  'mercescrigo@gmail.com',
-  'alejandrasancheztebar@gmail.com',
-  'martaprz119@gmail.com'
+  'cliente1@ejemplo.com',
+  'cliente2@ejemplo.com',
+  'cliente3@ejemplo.com'
 )
 ORDER BY pr.email, mp.starts_at DESC;
 

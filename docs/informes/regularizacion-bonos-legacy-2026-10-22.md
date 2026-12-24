@@ -22,28 +22,28 @@ Convertir cada saldo fantasma en un pack `manual_admin` con **caducidad a 60 dí
 
 ### Resultado
 
-**8 clientes convertidos** (pack `manual_admin` con caducidad **21/12/2026**, 60 días desde la ejecución):
+**8 clientes convertidos** (pack `manual_admin` con caducidad **21/12/2026**, 60 días desde la ejecución; correos anonimizados por RGPD):
 
 | Cliente | Bonos convertidos |
 |---|---|
-| elenaparrilla3_@hotmail.com | 2 |
-| lucianoguero_3@hotmail.es | 2 |
-| martajareortodoncia@gmail.com | 2 |
-| patocifar@hotmail.com | 4 |
-| pilartarancon@gmail.com | 2 |
-| raul17031974@gmail.com | 5 |
-| rosagutierrezortega@gmail.com | 1 |
-| sergio.rubio.ocana@gmail.com | 2 |
+| cliente-legacy-01 (anonimizado) | 2 |
+| cliente-legacy-02 (anonimizado) | 2 |
+| cliente-legacy-03 (anonimizado) | 2 |
+| cliente-legacy-04 (anonimizado) | 4 |
+| cliente-legacy-05 (anonimizado) | 2 |
+| cliente-legacy-06 (anonimizado) | 5 |
+| cliente-legacy-07 (anonimizado) | 1 |
+| cliente-legacy-08 (anonimizado) | 2 |
 
 **5 excluidos** (saldo legacy sin pack, invisible en la UI, conservado en BD para reclamaciones):
 
 | Cuenta | Rol | Bonos |
 |---|---|---|
-| jaime.v92@hotmail.com | admin | 11 |
-| profesor@profesor.com | profesor | 2 |
-| mostrador+7a64cebf1d804727@ | user (prueba) | 4 |
-| mostrador+c50259b2140045de@ | user (prueba) | 2 |
-| movil.667456600@ (posteriormente a 0) | user (prueba) | 0 |
+| admin-01 (anonimizado) | admin | 11 |
+| profesor-demo (anonimizado) | profesor | 2 |
+| mostrador-01 (anonimizado) | user (prueba) | 4 |
+| mostrador-02 (anonimizado) | user (prueba) | 2 |
+| movil-prueba-01 (anonimizado, posteriormente a 0) | user (prueba) | 0 |
 
 **Verificación final**: todos los usuarios con bonos declarados cuadran con la suma de sus packs vigentes (`coherencia = OK`). El único `REVISAR` restante son las cuentas excluidas a propósito.
 
