@@ -1,26 +1,30 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0"
 import Stripe from "https://esm.sh/stripe@14.22.0?target=deno"
+import {
+  assertAllowedOrigin,
+  corsHeaders,
+  handleOptions,
+  readCorsConfig,
+} from "../_shared/stripe-production.ts"
 
 // Conciliación Stripe <-> BD (S6). SOLO LECTURA: no modifica nada.
 // verify_jwt = true (puerta) + rol admin comprobado dentro.
 // Uso: botón "Conciliar" del dashboard (admin) o schedule futuro.
 
-function cors(req: Request): Record<string, string> {
-  return {
-    'Access-Control-Allow-Origin': req.headers.get('origin') || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Vary': 'Origin',
-  }
-}
-
 serve(async (req: Request) => {
-  const headers = cors(req)
-  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  const corsConfig = readCorsConfig()
+  const headers = corsHeaders(req, corsConfig)
+  const preflight = handleOptions(req, corsConfig)
+  if (preflight) return preflight
   const deny = (code: number, msg: string) =>
     new Response(JSON.stringify({ ok: false, error: msg }), { status: code, headers: { ...headers, 'Content-Type': 'application/json' } });
   try {
+    try {
+      assertAllowedOrigin(req, corsConfig)
+    } catch {
+      return deny(403, 'Origen no permitido.')
+    }
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY') || ''
@@ -36,8 +40,8 @@ serve(async (req: Request) => {
     }
     const { data: udata, error: uerr } = await admin.auth.getUser(token)
     if (uerr || !udata.user) return deny(401, 'Sesión de usuario no válida.')
-    const { data: prof } = await admin.from('profiles').select('rol').eq('id', udata.user.id).maybeSingle()
-    if (String(prof?.rol || '').toLowerCase() !== 'admin') return deny(403, 'Solo administración.')
+    const { data: prof } = await admin.from('profiles').select('rol, activo, account_deletion_pending').eq('id', udata.user.id).maybeSingle()
+    if (String(prof?.rol || '').trim().toLowerCase() !== 'admin' || prof?.activo === false || prof?.account_deletion_pending === true) return deny(403, 'Solo administración.')
 
     // Sesiones cobradas en Stripe (paginado).
     const stripePaid = new Map<string, { total: number; type: string | null; created: number }>()

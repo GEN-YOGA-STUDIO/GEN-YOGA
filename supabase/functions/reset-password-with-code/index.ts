@@ -1,18 +1,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0"
+import {
+  assertAllowedOrigin,
+  corsHeaders,
+  handleOptions,
+  readCorsConfig,
+} from "../_shared/stripe-production.ts"
 
 // Verifica el código de un solo uso y fija la nueva contraseña.
 // Todos los fallos devuelven el MISMO mensaje genérico (anti-enumeración).
 // verify_jwt = false: lo llaman usuarios deslogueados.
-
-function cors(req: Request): Record<string, string> {
-  return {
-    'Access-Control-Allow-Origin': req.headers.get('origin') || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Vary': 'Origin',
-  }
-}
 
 const GENERIC_FAIL = 'Código incorrecto o caducado. Pide uno nuevo e inténtalo de nuevo.'
 const MAX_ATTEMPTS = 5
@@ -27,9 +24,29 @@ function escapeLike(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
 }
 
+function recoveryCorsHeaders(req: Request, allowedOrigins: ReadonlySet<string>): { headers: Record<string, string>; allowed: boolean } {
+  const origin = req.headers.get('origin') || ''
+  const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)
+  const allowed = !origin || allowedOrigins.has(origin) || isLoopback
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  }
+  if (origin && allowed) headers['Access-Control-Allow-Origin'] = origin
+  return { headers, allowed }
+}
+
 serve(async (req: Request) => {
-  const headers = cors(req)
-  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  const corsConfig = readCorsConfig()
+  const { headers, allowed } = recoveryCorsHeaders(req, corsConfig.allowedOrigins)
+  if (req.method === 'OPTIONS') {
+    if (!allowed) return new Response(JSON.stringify({ ok: false, error: 'Origen no permitido.' }), { status: 403, headers: { ...headers, 'Content-Type': 'application/json' } })
+    return new Response('ok', { status: 200, headers })
+  }
+  if (!allowed) {
+    return new Response(JSON.stringify({ ok: false, error: 'Origen no permitido.' }), { status: 403, headers: { ...headers, 'Content-Type': 'application/json' } })
+  }
   const deny = () => new Response(JSON.stringify({ ok: false, error: GENERIC_FAIL }), { status: 400, headers: { ...headers, 'Content-Type': 'application/json' } })
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ ok: false, error: 'method' }), { status: 405, headers: { ...headers, 'Content-Type': 'application/json' } })
@@ -65,22 +82,16 @@ serve(async (req: Request) => {
     }
     if (!userId) return deny()
 
-    const { data: rows } = await admin.from('password_reset_codes')
-      .select('id,code_hash,expires_at,attempts,used_at')
-      .eq('user_id', userId).is('used_at', null).gt('expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false }).limit(1)
-    const row = (rows || [])[0]
-    if (!row) return deny()
+    // Verificación atómica (anti-TOCTOU): bloquea la fila, incrementa intentos y
+    // valida el hash en una única transacción en Postgres.
+    const codeHash = await sha256Hex(`gen-rec:${userId}:${code}`)
+    const { data: verifyStatus, error: verifyErr } = await admin.rpc('consumir_intento_recuperacion_codigo', {
+      p_user_id: userId,
+      p_code_hash: codeHash,
+      p_max_attempts: MAX_ATTEMPTS,
+    })
+    if (verifyErr || verifyStatus !== 'ok') return deny()
 
-    const attempts = (row.attempts || 0) + 1
-    await admin.from('password_reset_codes').update({ attempts }).eq('id', row.id)
-    if (attempts > MAX_ATTEMPTS) {
-      await admin.from('password_reset_codes').update({ used_at: new Date().toISOString() }).eq('id', row.id)
-      return deny()
-    }
-    if (row.code_hash !== (await sha256Hex(`gen-rec:${userId}:${code}`))) return deny()
-
-    await admin.from('password_reset_codes').update({ used_at: new Date().toISOString() }).eq('id', row.id)
     const { error: updErr } = await admin.auth.admin.updateUserById(userId, { password: pwd })
     if (updErr) {
       console.error('reset-password-with-code update:', updErr.message)

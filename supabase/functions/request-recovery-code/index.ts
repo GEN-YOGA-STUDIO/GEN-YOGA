@@ -1,18 +1,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0"
+import {
+  assertAllowedOrigin,
+  corsHeaders,
+  handleOptions,
+  readCorsConfig,
+} from "../_shared/stripe-production.ts"
 
 // Genera y envía por email un código de recuperación de 6 dígitos.
 // Responde SIEMPRE {ok:true} exista o no la cuenta (anti-enumeración).
 // verify_jwt = false: lo llaman usuarios deslogueados.
-
-function cors(req: Request): Record<string, string> {
-  return {
-    'Access-Control-Allow-Origin': req.headers.get('origin') || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Vary': 'Origin',
-  }
-}
 
 const CODE_TTL_MIN = 15
 const MAX_CODES_PER_HOUR = 3
@@ -33,9 +30,29 @@ function escapeLike(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
 }
 
+function recoveryCorsHeaders(req: Request, allowedOrigins: ReadonlySet<string>): { headers: Record<string, string>; allowed: boolean } {
+  const origin = req.headers.get('origin') || ''
+  const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)
+  const allowed = !origin || allowedOrigins.has(origin) || isLoopback
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  }
+  if (origin && allowed) headers['Access-Control-Allow-Origin'] = origin
+  return { headers, allowed }
+}
+
 serve(async (req: Request) => {
-  const headers = cors(req)
-  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  const corsConfig = readCorsConfig()
+  const { headers, allowed } = recoveryCorsHeaders(req, corsConfig.allowedOrigins)
+  if (req.method === 'OPTIONS') {
+    if (!allowed) return new Response(JSON.stringify({ ok: false, error: 'Origen no permitido.' }), { status: 403, headers: { ...headers, 'Content-Type': 'application/json' } })
+    return new Response('ok', { status: 200, headers })
+  }
+  if (!allowed) {
+    return new Response(JSON.stringify({ ok: false, error: 'Origen no permitido.' }), { status: 403, headers: { ...headers, 'Content-Type': 'application/json' } })
+  }
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ ok: false, error: 'method' }), { status: 405, headers: { ...headers, 'Content-Type': 'application/json' } })
   }
@@ -92,6 +109,12 @@ serve(async (req: Request) => {
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId).gte('created_at', since)
     if ((count || 0) >= MAX_CODES_PER_HOUR) return finish()
+
+    // Invalidar códigos previos sin usar para que no se acumulen intentos
+    await admin.from('password_reset_codes')
+      .update({ used_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .is('used_at', null)
 
     const code = String(Math.floor(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 900000))
     const { error: insErr } = await admin.from('password_reset_codes').insert({

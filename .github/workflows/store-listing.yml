@@ -34,6 +34,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 jobs:
   store-listing:
     name: Ficha de tienda
@@ -50,17 +53,21 @@ jobs:
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          INPUT_APPLY: ${{ inputs.apply }}
+          INPUT_PROMOTE: ${{ inputs.promote }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
           DRY=""
-          if [ "${{ inputs.apply }}" != "true" ]; then DRY="--dry-run"; fi
+          if [ "$INPUT_APPLY" != "true" ]; then DRY="--dry-run"; fi
           PROMOTE=""
-          if [ "${{ inputs.promote }}" = "true" ]; then PROMOTE="--promote-production"; fi
-          VER="${{ inputs.version }}"
-          if [ "${{ inputs.target }}" = "play" ] || [ "${{ inputs.target }}" = "both" ]; then
+          if [ "$INPUT_PROMOTE" = "true" ]; then PROMOTE="--promote-production"; fi
+          VER="$INPUT_VERSION"
+          if [ "$INPUT_TARGET" = "play" ] || [ "$INPUT_TARGET" = "both" ]; then
             node scripts/update-store-listing.mjs play $PROMOTE $DRY
           fi
-          if [ "${{ inputs.target }}" = "apple" ] || [ "${{ inputs.target }}" = "both" ]; then
+          if [ "$INPUT_TARGET" = "apple" ] || [ "$INPUT_TARGET" = "both" ]; then
             if [ -n "$VER" ]; then
               node scripts/update-store-listing.mjs apple --version "$VER" $DRY
             else

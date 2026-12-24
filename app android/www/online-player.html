@@ -4,12 +4,13 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="application-version" content="18.32" />
+    <meta name="application-version" content="19.0" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://jkjifmrrlyncuwpjhxvk.supabase.co https://i.ytimg.com https://img.youtube.com https://www.youtube.com https://www.youtube-nocookie.com https:; connect-src 'self' https://jkjifmrrlyncuwpjhxvk.supabase.co wss://jkjifmrrlyncuwpjhxvk.supabase.co https://cdn.jsdelivr.net; frame-src 'self' https://genyoga.studio https://www.youtube-nocookie.com https://www.youtube.com https://www.google.com; media-src 'self' blob: https://jkjifmrrlyncuwpjhxvk.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=18.32" />
-    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=18.32" />
+    <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=19.0" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=19.0" />
     <title>GEN Yoga · Reproductor</title>
     <style>
         html,
@@ -58,14 +59,19 @@
             var intervalo = null;
 
             function origenPermitido(origen) {
-                if (!origen || origen === 'null') return true; // WebView con esquema propio
+                if (!origen) return false;
+                if (origen === 'null') {
+                    // Solo admitir origen null en esquemas propios de WebView nativo
+                    return window.location.protocol === 'capacitor:' || window.location.protocol === 'ionic:';
+                }
                 try {
                     var url = new URL(origen);
                     var host = (url.hostname || '').toLowerCase();
+                    if (url.protocol === 'capacitor:' || url.protocol === 'ionic:') return true;
+                    if (url.protocol === 'https:' && (host === 'genyoga.studio' || /\.genyoga\.studio$/.test(host))) return true;
+                    if (url.protocol === 'https:' && host === 'gen-yoga-studio.github.io') return true;
                     if (host === 'localhost' || host === '127.0.0.1') return true;
-                    if (host === 'genyoga.studio' || /\.genyoga\.studio$/.test(host)) return true;
-                    if (host === 'gen-yoga-studio.github.io') return true;
-                    return url.protocol === 'capacitor:' || url.protocol === 'ionic:';
+                    return false;
                 } catch (_) {
                     return false;
                 }
@@ -119,18 +125,19 @@
             }
 
             function crearReproductor(videoId, autoplay) {
-                if (!videoId) {
+                var cleanVideoId = String(videoId || '').trim();
+                if (!/^[A-Za-z0-9_-]{11}$/.test(cleanVideoId)) {
                     enviar({ evt: 'error', code: 'video' });
                     return;
                 }
                 if (reproductor) {
                     try {
-                        reproductor.loadVideoById(videoId);
+                        reproductor.loadVideoById(cleanVideoId);
                         if (!autoplay) reproductor.pauseVideo();
                         return;
                     } catch (_) { }
                 }
-                videoPendiente = videoId;
+                videoPendiente = cleanVideoId;
                 autoplayPendiente = !!autoplay;
                 cargarApi(function () {
                     if (!window.YT || typeof window.YT.Player !== 'function') {

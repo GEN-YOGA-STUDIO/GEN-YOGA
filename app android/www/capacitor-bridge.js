@@ -631,7 +631,7 @@
     if (!raw || typeof raw !== 'string') return null;
     var url = new URL(raw);
     var isCustomScheme = url.protocol === 'com.genyoga.app:' || url.protocol === 'gen.yoga.app:';
-    var isWebHost = url.hostname === 'genyoga.studio' || url.hostname.endsWith('.genyoga.studio');
+    var isWebHost = url.protocol === 'https:' && (url.hostname === 'genyoga.studio' || url.hostname.endsWith('.genyoga.studio'));
     if (!isCustomScheme && !isWebHost) return null;
 
     var rawPath = url.pathname || '';

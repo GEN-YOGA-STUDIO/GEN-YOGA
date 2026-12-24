@@ -35,20 +35,22 @@ EXCLUDED_DIRS = {
     '_legacy',
     # Reportes y capturas de pruebas nocturnas
     'nightly-reports',
+    # Notas de sesión históricas (nunca en bundles móviles)
+    'Sesion 29:9:2026',
 }
 EXCLUDED_EXTS = {
     '.aab', '.apk', '.zip', '.rar', '.p8', '.keystore', '.jks', '.log',
-    '.bat', '.cmd', '.ps1', '.sh', '.md'
+    '.bat', '.cmd', '.ps1', '.sh', '.md', '.mjs'
 }
 EXCLUDED_FILES = {
     'package.json', 'package-lock.json', 'app-version.json', 'tailwind.config.js', 'deno.lock',
     'tailwind-input.css', 'CNAME', '.gitignore',
-    'opencode.json', 'opencode.jsonc',
+    'opencode.json', 'opencode.jsonc', 'home.md',
     '-Jaime\u2019s Mac mini.gitignore', "-Jaime's Mac mini.gitignore",
     'package-Jaime\u2019s Mac mini.json', "package-Jaime's Mac mini.json",
 }
-# Cualquier resto con "mac mini" en el nombre tampoco debe entrar en las apps.
-EXCLUDED_SUBSTRINGS = {'mac mini'}
+# Cualquier resto con "mac mini" o capturas sueltas tampoco debe entrar en las apps.
+EXCLUDED_SUBSTRINGS = {'mac mini', 'shot-'}
 
 
 def is_excluded_file(filename):

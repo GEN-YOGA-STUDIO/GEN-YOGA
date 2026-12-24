@@ -40,13 +40,16 @@ jobs:
     steps:
       - name: Determinar versión a desplegar
         id: select-version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "$EVENT_NAME" = "schedule" ]; then
             # Subida programada para la noche del 31-Oct al 1-Nov: v18.1 (commit validado c59cfe6 / v18.1-baseline)
             TARGET_REF="v18.1-baseline"
             echo "Modo: PROGRAMADO (versión fijada a $TARGET_REF para la noche del 1 de Noviembre)"
           else
-            TARGET_REF="${{ github.event.inputs.version || 'v18.1-baseline' }}"
+            TARGET_REF="${INPUT_VERSION:-v18.1-baseline}"
             echo "Modo: MANUAL (versión solicitada: $TARGET_REF)"
           fi
           echo "target_ref=$TARGET_REF" >> "$GITHUB_OUTPUT"

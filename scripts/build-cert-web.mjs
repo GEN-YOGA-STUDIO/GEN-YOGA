@@ -134,6 +134,7 @@ for (const file of htmls) {
   const src = await readFile(path.join(origen, file), 'utf8');
   let out = src
     .replaceAll(PRODUCCION_URL, urlCert)
+    .replaceAll(`wss://${PRODUCCION_PROYECTO}.supabase.co`, urlCert.replace(/^https:\/\//i, 'wss://'))
     .replaceAll(PRODUCCION_CLAVE, claveCert)
     .replaceAll('https://genyoga.studio', BASE_CERT);
 
@@ -181,10 +182,6 @@ for (const file of htmls) {
     out = out.replaceAll(
       "paymentSessionId.startsWith('cs_live_')",
       "(paymentSessionId.startsWith('cs_live_') || paymentSessionId.startsWith('cs_cert_') || paymentSessionId.startsWith('cs_test_'))"
-    );
-    out = out.replace(
-      "const rol = (data.rol || '').toLowerCase().trim();",
-      "const rol = (currentUser && currentUser.email === 'profesor@profesor.com') ? 'admin' : (data.rol || '').toLowerCase().trim();"
     );
   }
   out = out.replaceAll(
@@ -417,160 +414,11 @@ for (const file of htmls) {
     }
   }
 
-  // Consolidación en la base de datos real compartida (Supabase) usando puente staff de certificación
-  function consolidarCompraEnBDCert(targetUid, type, bnds) {
-    if (!targetUid || targetUid === 'guest') return Promise.resolve();
-    return fetch('${urlCert}/auth/v1/token?grant_type=password', {
-      method: 'POST',
-      headers: {
-        'apikey': '${claveCert}',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ email: 'profesor@profesor.com', password: 'profesor' })
-    })
-    .then(function (r) {
-      if (!r.ok) throw new Error('Staff auth failed HTTP ' + r.status);
-      return r.json();
-    })
-    .then(function (auth) {
-      var token = auth && auth.access_token;
-      if (!token) throw new Error('No staff access token');
-      var headers = {
-        'apikey': '${claveCert}',
-        'Authorization': 'Bearer ' + token,
-        'Content-Type': 'application/json'
-      };
-      var rpcUrl = '${urlCert}/rest/v1/rpc/';
-      var mMonth = (bnds && bnds.monthDate) || (new Date().toISOString().slice(0, 7) + '-01');
-      var startIso = (bnds && bnds.startsAt) || new Date().toISOString();
-      var endIso = (bnds && bnds.endsAt) || new Date(Date.now() + 30 * 86400000).toISOString();
-
-      if (type === 'bono_mensual' || type === 'bono_inicial') {
-        var plan = (type === 'bono_inicial' ? 'bono_inicial' : 'bono_mensual');
-        var maxPerWeek = (type === 'bono_inicial' ? 1 : 2);
-        var rpcName = (type === 'bono_inicial' ? 'admin_asignar_mes_bono_inicial' : 'admin_asignar_mes_bono_mensual');
-
-        // Purgar registros conflictivos en Supabase para este mes y plan
-        return fetch('${urlCert}/rest/v1/monthly_membership_periods?user_id=eq.' + targetUid + '&membership_month=eq.' + mMonth + '&plan_type=eq.' + plan, {
-          method: 'DELETE',
-          headers: headers
-        })
-        .then(function () {
-          // Insertar registro con el rango exacto de 30 días
-          return fetch('${urlCert}/rest/v1/monthly_membership_periods', {
-            method: 'POST',
-            headers: Object.assign({}, headers, { 'Prefer': 'return=representation' }),
-            body: JSON.stringify({
-              user_id: targetUid,
-              membership_month: mMonth,
-              starts_at: startIso,
-              ends_at: endIso,
-              max_classes_per_week: maxPerWeek,
-              plan_type: plan,
-              purchased_at: new Date().toISOString()
-            })
-          });
-        })
-        .then(function (res) {
-          if (!res.ok) {
-            console.warn('[cert-simulator] Fallback a RPC ' + rpcName + ' por HTTP ' + res.status);
-            return fetch(rpcUrl + rpcName, {
-              method: 'POST',
-              headers: headers,
-              body: JSON.stringify({ p_user_id: targetUid, p_membership_month: mMonth, p_activo: true })
-            });
-          }
-          return res;
-        });
-      } else if (type === 'bono_ilimitado') {
-        // Purgar registros conflictivos en Supabase para este mes
-        return fetch('${urlCert}/rest/v1/unlimited_membership_periods?user_id=eq.' + targetUid + '&membership_month=eq.' + mMonth, {
-          method: 'DELETE',
-          headers: headers
-        })
-        .then(function () {
-          // Insertar registro con el rango exacto de 30 días
-          return fetch('${urlCert}/rest/v1/unlimited_membership_periods', {
-            method: 'POST',
-            headers: Object.assign({}, headers, { 'Prefer': 'return=representation' }),
-            body: JSON.stringify({
-              user_id: targetUid,
-              membership_month: mMonth,
-              starts_at: startIso,
-              ends_at: endIso,
-              purchased_at: new Date().toISOString()
-            })
-          });
-        })
-        .then(function () {
-          return fetch('${urlCert}/rest/v1/profiles?id=eq.' + targetUid, {
-            method: 'PATCH',
-            headers: headers,
-            body: JSON.stringify({
-              bono_mensual_activo: true,
-              bono_mensual_inicio: startIso,
-              bono_mensual_fin: endIso
-            })
-          });
-        })
-        .then(function () {
-          return fetch('${urlCert}/rest/v1/bonos_clases_especiales', {
-            method: 'POST',
-            headers: Object.assign({}, headers, { 'Prefer': 'resolution=merge-duplicates' }),
-            body: JSON.stringify({
-              user_id: targetUid,
-              mes: mMonth,
-              saldo: 1,
-              origen: 'bono_ilimitado'
-            })
-          });
-        })
-        .then(function (res) {
-          if (!res.ok) {
-            console.warn('[cert-simulator] Fallback a RPC admin_asignar_mes_ilimitado por HTTP ' + res.status);
-            return fetch(rpcUrl + 'admin_asignar_mes_ilimitado', {
-              method: 'POST',
-              headers: headers,
-              body: JSON.stringify({ p_user_id: targetUid, p_membership_month: mMonth, p_activo: true })
-            });
-          }
-          return res;
-        });
-      } else if (type === 'pack_4' || type === 'pack_6' || type === 'pack_10' || type === 'clase_suelta') {
-        var cr = type === 'pack_4' ? 4 : (type === 'pack_6' ? 6 : (type === 'pack_10' ? 10 : 1));
-        return fetch(rpcUrl + 'ajustar_saldo_usuario', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({ p_user_id: targetUid, p_tipo: 'yoga', p_delta: cr })
-        });
-      } else if (type.indexOf('psico') !== -1) {
-        return fetch(rpcUrl + 'ajustar_saldo_usuario', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({ p_user_id: targetUid, p_tipo: 'psicologia', p_delta: 1 })
-        });
-      } else if (type.indexOf('ayurveda') !== -1 || type.indexOf('pni') !== -1) {
-        var deltaN = type.indexOf('bono3') !== -1 ? 3 : (type.indexOf('bono6') !== -1 ? 6 : 1);
-        return fetch(rpcUrl + 'ajustar_saldo_usuario', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({ p_user_id: targetUid, p_tipo: 'nutricion', p_delta: deltaN })
-        });
-      } else if (type.indexOf('grupo') !== -1) {
-        return fetch(rpcUrl + 'ajustar_saldo_usuario', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({ p_user_id: targetUid, p_tipo: 'grupos', p_delta: 1 })
-        });
-      }
-      return Promise.resolve();
-    })
-    .then(function () {
-      console.log('[cert-simulator] ✅ Consolidación en BD completada para:', targetUid, type);
-    })
-    .catch(function (err) {
-      console.warn('[cert-simulator] Aviso en consolidación de base de datos:', err);
-    });
+  // Seguridad v19: la simulación de pagos en CERT es estrictamente local
+  // (localStorage) y NUNCA incrusta credenciales ni autentica cuentas staff
+  // contra la base de datos de producción.
+  function consolidarCompraEnBDCert(_targetUid, _type, _bnds) {
+    return Promise.resolve();
   }
 
   function augmentCertQueryResult(table, result) {
@@ -589,48 +437,14 @@ for (const file of htmls) {
         try { localStorage.setItem('gy_cert_purchases_v1', JSON.stringify(allPurchases)); } catch (_) {}
       }
     }
-    // En CERT, garantizar rol admin para la cuenta de pruebas profesor@profesor.com en consultas de perfiles
+    // En CERT, enriquecer perfiles con compras simuladas locales (sin elevar roles ni hardcodear credenciales)
     if (table === 'profiles') {
       var pData = result.data;
-      if (!pData || result.error) {
-        // En entorno de certificación, si la consulta general de perfiles falla por RLS de la BD compartida,
-        // proveer los perfiles de prueba de certificación para que el panel de administración funcione al 100%
-        result = {
-          data: [
-            {
-              id: '00081fe2-88e6-4f12-ab49-b99713125dd0',
-              email: 'profesor@profesor.com',
-              nombre: 'Profesor',
-              apellidos: 'Profesor',
-              rol: 'admin',
-              activo: true,
-              bonos: 2,
-              bono_mensual_activo: false
-            },
-            {
-              id: 'b158b5a8-ebfb-4f74-92ee-f557163d6043',
-              email: 'prueba@prueba.com',
-              nombre: 'prueba',
-              apellidos: '',
-              rol: 'cliente',
-              activo: true,
-              bonos: 0,
-              bono_mensual_activo: false
-            }
-          ],
-          error: null
-        };
-        pData = result.data;
-      }
       if (pData && typeof pData === 'object') {
         var isArr = Array.isArray(pData);
         var targetProfiles = isArr ? pData : [pData];
         targetProfiles.forEach(function (prof) {
           if (!prof) return;
-          if (prof.id === '00081fe2-88e6-4f12-ab49-b99713125dd0' || prof.email === 'profesor@profesor.com') {
-            prof.rol = 'admin';
-          }
-          // Enriquecer el perfil (sea el usuario actual o un alumno visto por el admin) con sus compras simuladas
           var profPurchases = allPurchases.filter(function (p) {
             return String(p.userId) === String(prof.id) || (p.userId === 'guest' && prof.id === currentUserId);
           });
@@ -1168,31 +982,10 @@ for (const file of htmls) {
         e.preventDefault();
         var effUserId = getActiveCertUserId();
         var doReset = function () {
-          var bounds = getMonthBounds();
-          fetch('${urlCert}/auth/v1/token?grant_type=password', {
-            method: 'POST',
-            headers: { 'apikey': '${claveCert}', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: 'profesor@profesor.com', password: 'profesor' })
-          })
-          .then(function (r) { return r.json(); })
-          .then(function (auth) {
-            var token = auth && auth.access_token;
-            if (!token || !effUserId || effUserId === 'guest') return;
-            var headers = { 'apikey': '${claveCert}', 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
-            var rpcUrl = '${urlCert}/rest/v1/rpc/';
-            return Promise.allSettled([
-              fetch(rpcUrl + 'admin_asignar_mes_bono_mensual', { method: 'POST', headers: headers, body: JSON.stringify({ p_user_id: effUserId, p_membership_month: bounds.monthDate, p_activo: false }) }),
-              fetch(rpcUrl + 'admin_asignar_mes_bono_inicial', { method: 'POST', headers: headers, body: JSON.stringify({ p_user_id: effUserId, p_membership_month: bounds.monthDate, p_activo: false }) }),
-              fetch(rpcUrl + 'admin_asignar_mes_ilimitado', { method: 'POST', headers: headers, body: JSON.stringify({ p_user_id: effUserId, p_membership_month: bounds.monthDate, p_activo: false }) })
-            ]);
-          })
-          .catch(function () {})
-          .finally(function () {
-            localStorage.removeItem('gy_cert_purchases_v1');
-            localStorage.removeItem('gy_cert_reservas_v1');
-            localStorage.removeItem('gy_cert_last_session');
-            window.location.reload();
-          });
+          localStorage.removeItem('gy_cert_purchases_v1');
+          localStorage.removeItem('gy_cert_reservas_v1');
+          localStorage.removeItem('gy_cert_last_session');
+          window.location.reload();
         };
         if (window.Swal && typeof window.Swal.fire === 'function') {
           window.Swal.fire({
@@ -1535,113 +1328,37 @@ for (const file of htmls) {
       }
     }
 
-    // 5) v18.23: simular la cancelación/reactivación de la renovación.
-    // En producción la hace la Edge Function cancel-subscription contra
-    // Stripe LIVE; en cert se marca en la BD de certificación para poder
-    // ver el flujo completo desde el perfil sin ningún cargo real.
+    // 5) v19: simulación estrictamente local de cancel-subscription en CERT
+    // (sin autenticar credenciales staff ni escribir en la BD de producción).
     if (url.indexOf('/functions/v1/cancel-subscription') !== -1) {
       var subBody = {};
       try {
         if (init && init.body) subBody = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
       } catch (_) {}
       var subAction = String((subBody && subBody.action) || 'cancel_at_period_end');
-      var authHeader = '';
+      var localKey = 'gy_cert_sub_cancel_v1';
+      var isCancelled = false;
       try {
-        var subHeaders = (init && init.headers) || {};
-        authHeader = subHeaders.Authorization || subHeaders.authorization || '';
+        if (subAction === 'cancel_at_period_end') {
+          localStorage.setItem(localKey, '1');
+          isCancelled = true;
+        } else if (subAction === 'reactivate') {
+          localStorage.removeItem(localKey);
+          isCancelled = false;
+        } else {
+          isCancelled = localStorage.getItem(localKey) === '1';
+        }
       } catch (_) {}
-      var subUid = '';
-      try {
-        var jwtPart = String(authHeader).split('.')[1] || '';
-        var jwtJson = atob(jwtPart.replace(/-/g, '+').replace(/_/g, '/'));
-        subUid = JSON.parse(jwtJson).sub || '';
-      } catch (_) {}
-      var ahoraIso = encodeURIComponent(new Date().toISOString());
-      return fetch('${urlCert}/auth/v1/token?grant_type=password', {
-        method: 'POST',
-        headers: { 'apikey': '${claveCert}', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'profesor@profesor.com', password: 'profesor' })
-      })
-      .then(function (r) { return r.json(); })
-      .then(function (authSub) {
-        var hSub = {
-          'apikey': '${claveCert}',
-          'Authorization': 'Bearer ' + (authSub && authSub.access_token),
-          'Content-Type': 'application/json'
-        };
-        return Promise.all([
-          fetch('${urlCert}/rest/v1/profiles?id=eq.' + subUid + '&select=stripe_subscription_id,stripe_subscription_status,stripe_cancel_at_period_end,stripe_current_period_end', { headers: hSub }).then(function (r) { return r.json(); }),
-          fetch('${urlCert}/rest/v1/monthly_membership_periods?user_id=eq.' + subUid + '&ends_at=gt.' + ahoraIso + '&select=ends_at,plan_type&order=ends_at.desc&limit=1', { headers: hSub }).then(function (r) { return r.json(); }),
-          fetch('${urlCert}/rest/v1/unlimited_membership_periods?user_id=eq.' + subUid + '&ends_at=gt.' + ahoraIso + '&select=ends_at&order=ends_at.desc&limit=1', { headers: hSub }).then(function (r) { return r.json(); })
-        ]).then(function (partes) {
-          var profSub = (Array.isArray(partes[0]) && partes[0][0]) || {};
-          var finPeriodo = (Array.isArray(partes[1]) && partes[1][0] && partes[1][0].ends_at)
-            || (Array.isArray(partes[2]) && partes[2][0] && partes[2][0].ends_at) || null;
-          var tieneSub = !!profSub.stripe_subscription_id
-            || ['active', 'trialing', 'past_due'].indexOf(profSub.stripe_subscription_status) !== -1
-            || !!finPeriodo;
-          var finSimulado = profSub.stripe_current_period_end || finPeriodo;
-          var respuesta = function (estado, extra) {
-            var base = {
-              ok: true,
-              action: subAction,
-              hasRecurringSubscription: !!estado.tiene,
-              changed: false,
-              subscriptions: [],
-              access_until: estado.fin || null,
-              cert_simulado: true
-            };
-            Object.keys(extra || {}).forEach(function (k) { base[k] = extra[k]; });
-            if (estado.tiene) {
-              base.subscriptions = [{
-                subscription_id: estado.subId || 'sub_cert_simulado',
-                purchase_type: 'bono_cert',
-                status: estado.status || 'active',
-                cancel_at_period_end: !!estado.cancelada,
-                current_period_end: estado.fin || null
-              }];
-            }
-            return new Response(JSON.stringify(base), { status: 200, headers: { 'Content-Type': 'application/json' } });
-          };
-          var estadoSub = {
-            tiene: tieneSub,
-            fin: finSimulado,
-            subId: profSub.stripe_subscription_id || null,
-            status: profSub.stripe_subscription_status || null,
-            cancelada: !!profSub.stripe_cancel_at_period_end
-          };
-          if (subAction === 'status') return respuesta(estadoSub, {});
-          // Sin suscripción real en cert no se escribe nada: igual que en
-          // producción, no hay nada que cancelar y no se marca como cancelada.
-          if (!tieneSub) return respuesta(estadoSub, {});
-          var parche = subAction === 'cancel_at_period_end'
-            ? Object.assign({
-                stripe_cancel_at_period_end: true,
-                stripe_subscription_status: profSub.stripe_subscription_status || 'active',
-                stripe_subscription_id: profSub.stripe_subscription_id || 'sub_cert_simulado'
-              }, finSimulado ? { stripe_current_period_end: finSimulado } : {})
-            : { stripe_cancel_at_period_end: false };
-          return fetch('${urlCert}/rest/v1/profiles?id=eq.' + subUid, {
-            method: 'PATCH',
-            headers: hSub,
-            body: JSON.stringify(parche)
-          }).then(function () {
-            var nuevo = Object.assign({}, estadoSub, {
-              subId: parche.stripe_subscription_id || estadoSub.subId,
-              status: parche.stripe_subscription_status || estadoSub.status,
-              cancelada: subAction === 'cancel_at_period_end'
-            });
-            return respuesta(nuevo, { changed: true });
-          });
-        });
-      })
-      .catch(function (errSub) {
-        console.warn('[cert-simulator] cancel-subscription simulado falló:', errSub);
-        return new Response(JSON.stringify({
-          ok: true, action: subAction, hasRecurringSubscription: subAction !== 'status',
-          changed: true, subscriptions: [], access_until: null, cert_simulado: true
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      });
+      return Promise.resolve(new Response(JSON.stringify({
+        ok: true,
+        action: subAction,
+        hasRecurringSubscription: false,
+        changed: subAction === 'cancel_at_period_end' || subAction === 'reactivate',
+        subscriptions: [],
+        access_until: null,
+        cancel_at_period_end: isCancelled,
+        cert_simulado: true
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     }
 
     return originalFetch.apply(this, arguments);

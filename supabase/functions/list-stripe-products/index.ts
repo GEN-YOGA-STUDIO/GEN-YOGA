@@ -1,9 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import Stripe from "https://esm.sh/stripe@14.22.0?target=deno"
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0"
 import {
   HttpError,
   assertAllowedOrigin,
   corsHeaders,
+  getAuthenticatedUser,
   handleOptions,
   readCorsConfig,
   safeErrorResponse,
@@ -25,9 +27,31 @@ serve(async (req: Request) => {
       throw new HttpError(405, 'Método no permitido.')
     }
 
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim()
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim()
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY')?.trim()
-    if (!stripeKey) {
-      throw new HttpError(500, 'STRIPE_SECRET_KEY no está configurada en Supabase.')
+    if (!supabaseUrl || !serviceKey || !stripeKey) {
+      throw new Error('Falta configuración del servidor.')
+    }
+
+    const supabase = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const user = await getAuthenticatedUser(req, supabase, true)
+    const { data: profile, error: profErr } = await supabase
+      .from('profiles')
+      .select('rol, activo, account_deletion_pending')
+      .eq('id', user!.id)
+      .maybeSingle()
+    const role = String(profile?.rol || '').trim().toLowerCase()
+    if (
+      profErr ||
+      !profile ||
+      profile.activo === false ||
+      profile.account_deletion_pending === true ||
+      !['admin', 'profesor', 'trabajador', 'profesional'].includes(role)
+    ) {
+      throw new HttpError(403, 'Acceso restringido al equipo autorizado.')
     }
 
     const stripe = new Stripe(stripeKey, {

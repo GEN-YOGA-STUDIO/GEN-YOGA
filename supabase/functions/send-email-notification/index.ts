@@ -1,15 +1,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0"
+import {
+  assertAllowedOrigin,
+  corsHeaders as strictCorsHeaders,
+  handleOptions,
+  readCorsConfig,
+} from "../_shared/stripe-production.ts"
 
-function getCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') || '*'
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Vary': 'Origin',
-  }
-}
+const ALLOWED_CLIENT_EVENTS = new Set(['reserva_consulta', 'reserva_multiple', 'cancelacion_consulta'])
+const MAX_CLIENT_EMAILS_PER_HOUR = 6
 
 interface NotificationPayload {
   profesional_id?: number
@@ -192,12 +191,14 @@ function generarHtmlNotificacion(payload: NotificationPayload): { asunto: string
     `
   }
 
+  const asuntoSafe = escapeHtml(asunto)
+
   const html = `
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>${asunto}</title>
+  <title>${asuntoSafe}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8f6f2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #26160C;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8f6f2; padding: 30px 15px;">
@@ -248,16 +249,26 @@ function generarHtmlNotificacion(payload: NotificationPayload): { asunto: string
 }
 
 serve(async (req: Request) => {
-  const corsHeaders = getCorsHeaders(req)
+  const corsConfig = readCorsConfig()
+  const corsHeaders = strictCorsHeaders(req, corsConfig)
 
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { status: 200, headers: corsHeaders })
-  }
+  const preflight = handleOptions(req, corsConfig)
+  if (preflight) return preflight
 
   try {
+    assertAllowedOrigin(req, corsConfig)
+    if (req.method !== 'POST') {
+      return new Response(JSON.stringify({ ok: false, error: 'Método no permitido.' }), {
+        status: 405,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    const supabaseClient = createClient(supabaseUrl, supabaseServiceKey)
+    const supabaseClient = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    })
 
     const payload: NotificationPayload = await req.json()
     const { evento, destinatario, profesional_id } = payload
@@ -271,7 +282,7 @@ serve(async (req: Request) => {
       })
     }
 
-    if (!destinatario || !destinatario.includes('@')) {
+    if (!destinatario || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destinatario.trim())) {
       return new Response(JSON.stringify({ ok: false, error: 'Email de destinatario no válido' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -279,12 +290,14 @@ serve(async (req: Request) => {
     }
 
     // ── Control de acceso ─────────────────────────────────────────────
-    // La función envía correo real desde el dominio oficial: exige una
-    // sesión de usuario válida. Cualquier usuario puede notificar a un
-    // profesional registrado (flujo reserva → aviso al profesor); solo el
-    // staff puede dirigir correos a destinatarios arbitrarios.
     const authHeader = req.headers.get('authorization') || ''
-    const bearerToken = (authHeader.match(/^Bearer\s+(.+)$/i) || [])[1] || ''
+    const bearerToken = (authHeader.match(/^Bearer\s+(.+)$/i) || [])[1]?.trim() || ''
+    if (!bearerToken || bearerToken.startsWith('sb_publishable_') || bearerToken.startsWith('sb_anon_')) {
+      return new Response(JSON.stringify({ ok: false, error: 'Sesión no válida.' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
     const { data: authData, error: authErr } = await supabaseClient.auth.getUser(bearerToken)
     if (authErr || !authData?.user?.id) {
       return new Response(JSON.stringify({ ok: false, error: 'Sesión no válida.' }), {
@@ -294,18 +307,32 @@ serve(async (req: Request) => {
     }
     const { data: callerProfile } = await supabaseClient
       .from('profiles')
-      .select('rol')
+      .select('rol, activo, account_deletion_pending')
       .eq('id', authData.user.id)
       .maybeSingle()
-    const callerRole = String(callerProfile?.rol || '').toLowerCase()
+    if (!callerProfile || callerProfile.activo === false || callerProfile.account_deletion_pending === true) {
+      return new Response(JSON.stringify({ ok: false, error: 'Cuenta no autorizada.' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+    const callerRole = String(callerProfile?.rol || '').trim().toLowerCase()
     const callerIsStaff = ['admin', 'profesor', 'trabajador', 'profesional'].includes(callerRole)
 
     const destinatarioNorm = destinatario.trim().toLowerCase()
     if (!callerIsStaff) {
+      if (!ALLOWED_CLIENT_EVENTS.has(String(evento || '').trim())) {
+        return new Response(JSON.stringify({ ok: false, error: 'Tipo de notificación no permitido.' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+      // Los clientes no pueden fijar asuntos arbitrarios (evita phishing/spoofing)
+      payload.asunto = ''
       const { data: profMatch, error: profMatchErr } = await supabaseClient
         .from('profesionales')
         .select('id')
-        .ilike('email', escapeLike(destinatarioNorm))
+        .or(`email.ilike.${escapeLike(destinatarioNorm)},email_notificaciones.ilike.${escapeLike(destinatarioNorm)}`)
         .limit(1)
       if (profMatchErr || !profMatch || profMatch.length === 0) {
         return new Response(JSON.stringify({ ok: false, error: 'No autorizado para este destinatario.' }), {
@@ -313,6 +340,24 @@ serve(async (req: Request) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
+      // Rate limit por usuario autenticado (máx 6 notificaciones/hora)
+      const sinceIso = new Date(Date.now() - 3600_000).toISOString()
+      const { count: recentCount } = await supabaseClient
+        .from('notificaciones_email_log')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', sinceIso)
+        .eq('detalles->>actor_user_id', authData.user.id)
+      if ((recentCount || 0) >= MAX_CLIENT_EMAILS_PER_HOUR) {
+        return new Response(JSON.stringify({ ok: false, error: 'Límite de notificaciones alcanzado. Inténtalo más tarde.' }), {
+          status: 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+    }
+
+    // Limpiar saltos de línea del asunto para evitar inyección de cabeceras
+    if (typeof payload.asunto === 'string') {
+      payload.asunto = payload.asunto.replace(/[\r\n]+/g, ' ').trim().slice(0, 180)
     }
 
     // El remitente solo puede ser una dirección del dominio oficial.
@@ -325,7 +370,7 @@ serve(async (req: Request) => {
     if (payload.datos && typeof payload.datos === 'object') {
       for (const key of Object.keys(payload.datos)) {
         const val = (payload.datos as Record<string, unknown>)[key]
-        if (typeof val === 'string') (payload.datos as Record<string, unknown>)[key] = escapeHtml(val)
+        if (typeof val === 'string') (payload.datos as Record<string, unknown>)[key] = escapeHtml(val.slice(0, 500))
       }
     }
 
@@ -334,20 +379,8 @@ serve(async (req: Request) => {
     let proveedor = 'none'
     let errorDetalle: string | null = null
 
-    // 1. Obtener API key de Resend (desde env o desde tabla configuracion)
-    let resendApiKey = Deno.env.get('RESEND_API_KEY')?.trim()
-    if (!resendApiKey) {
-      try {
-        const { data: cfgRow } = await supabaseClient
-          .from('configuracion')
-          .select('valor')
-          .eq('clave', 'resend_api_key')
-          .maybeSingle()
-        if (cfgRow?.valor) resendApiKey = String(cfgRow.valor).trim()
-      } catch (e) {
-        console.warn('No se pudo consultar configuracion.resend_api_key:', e)
-      }
-    }
+    // 1. Obtener API key de Resend exclusivamente desde secretos de entorno
+    const resendApiKey = Deno.env.get('RESEND_API_KEY')?.trim() || ''
 
     if (resendApiKey) {
       try {
@@ -418,6 +451,7 @@ serve(async (req: Request) => {
         estado: estadoLog,
         detalles: {
           proveedor,
+          actor_user_id: authData.user.id,
           error: errorDetalle,
           datos: payload.datos || {}
         }
@@ -429,24 +463,20 @@ serve(async (req: Request) => {
     return new Response(JSON.stringify({
       ok: true,
       delivered: entregaExitosa,
-      provider: proveedor,
-      recipient: destinatario,
-      sender: remitente,
-      subject: asunto,
       status: estadoLog,
-      message: entregaExitosa 
-        ? 'Correo enviado correctamente a la bandeja del profesor.' 
-        : (resendApiKey 
-            ? `Aviso registrado en el sistema. Error del proveedor: ${errorDetalle}` 
-            : 'Notificación registrada en el sistema de GEN Yoga (configure RESEND_API_KEY en Supabase para entrega directa en buzón).')
+      message: entregaExitosa
+        ? 'Correo enviado correctamente a la bandeja del profesor.'
+        : 'Notificación registrada en el sistema de GEN Yoga.'
     }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Error en send-email-notification:', e)
-    return new Response(JSON.stringify({ ok: false, error: e.message || 'Error interno' }), {
-      status: 500,
+    const status = (e as { status?: number })?.status || 500
+    const msg = status >= 400 && status < 500 ? ((e as Error)?.message || 'Solicitud no permitida.') : 'Error interno.'
+    return new Response(JSON.stringify({ ok: false, error: msg }), {
+      status,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   }

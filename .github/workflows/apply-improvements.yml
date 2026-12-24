@@ -182,9 +182,9 @@ jobs:
         if: steps.target.outputs.enabled == 'true'
         run: |
           if ! command -v opencode >/dev/null 2>&1; then
-            npm i -g opencode-ai || curl -fsSL https://opencode.ai/install | bash
+            npm i -g opencode-ai
           fi
-          # Si la instalación fue por curl, el binario vive fuera del PATH de pasos posteriores.
+          # Si la instalación fue por npm global, asegurar PATH.
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.opencode/bin:$PATH"
           command -v opencode
@@ -197,6 +197,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROD_BASE_URL: ${{ steps.target.outputs.base }}
+          TARGET_MAX: ${{ steps.target.outputs.max }}
+          TARGET_IDS: ${{ steps.target.outputs.ids }}
           MEJORAS_TIMEOUT_MIN: '22'
           MEJORAS_VERIFY_TIMEOUT_MIN: '28'
           # En CI no hay terminal para aprobar permisos de edición/ejecución.
@@ -204,9 +206,9 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p nightly-reports
-          ARGS=(aplicar --activar --desde-plan /tmp/plan.json --pr --max "${{ steps.target.outputs.max }}")
-          if [ -n "${{ steps.target.outputs.ids }}" ]; then
-            ARGS+=(--solo "${{ steps.target.outputs.ids }}")
+          ARGS=(aplicar --activar --desde-plan /tmp/plan.json --pr --max "$TARGET_MAX")
+          if [ -n "$TARGET_IDS" ]; then
+            ARGS+=(--solo "$TARGET_IDS")
           fi
           node scripts/mejoras.mjs "${ARGS[@]}" 2>&1 | tee nightly-reports/apply-log.txt
 

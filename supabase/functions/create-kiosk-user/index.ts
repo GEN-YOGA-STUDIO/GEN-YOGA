@@ -228,10 +228,9 @@ function kioskErrorResponse(
   if (error instanceof HttpError) {
     return jsonResponse({ error: error.message }, error.status, headers);
   }
-  const message = error instanceof Error ? error.message : "No se pudo crear el cliente de mostrador. Inténtalo de nuevo.";
   console.error("Error interno al crear el cliente de mostrador:", error);
   return jsonResponse(
-    { error: message },
+    { error: "No se pudo crear el cliente de mostrador. Inténtalo de nuevo." },
     500,
     headers,
   );
@@ -272,14 +271,18 @@ serve(async (req) => {
     }
     const { data: actorProfile, error: actorProfileError } = await supabase
       .from("profiles")
-      .select("rol")
+      .select("rol, activo, account_deletion_pending")
       .eq("id", actor.id)
       .maybeSingle();
 
     if (actorProfileError) {
       throw new Error("No se pudo comprobar el rol del usuario.");
     }
-    if (!["admin", "trabajador", "profesor", "profesional"].includes(String(actorProfile?.rol || "").trim().toLowerCase())) {
+    if (
+      actorProfile?.activo === false ||
+      actorProfile?.account_deletion_pending === true ||
+      !["admin", "trabajador", "profesor", "profesional"].includes(String(actorProfile?.rol || "").trim().toLowerCase())
+    ) {
       throw new HttpError(
         403,
         "Solo el personal o administración puede crear clientes de mostrador.",

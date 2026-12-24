@@ -41,6 +41,9 @@ on:
     workflows: ['Deploy iOS App to App Store Connect']
     types: [completed]
 
+permissions:
+  contents: read
+
 jobs:
   submit:
     # En cadena automática solo si el deploy fue verde; manual siempre.
@@ -54,14 +57,19 @@ jobs:
           node-version: 22
       - name: Resolver acción y versión/build (auto si viene encadenado)
         id: ver
+        env:
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build }}
+          INPUT_DELETE_VERSION: ${{ inputs.delete-version }}
         run: |
-          ACTION="${{ inputs.action }}"
+          ACTION="$INPUT_ACTION"
           [ -z "$ACTION" ] && ACTION="submit"
-          VERSION="${{ inputs.version }}"
+          VERSION="$INPUT_VERSION"
           [ -z "$VERSION" ] && VERSION=$(node -e "const fs = require('fs'); const v = fs.existsSync('app-version.json') ? require('./app-version.json').short : require('./package.json').version.split('.').slice(0,2).join('.'); console.log(v);")
-          BUILD="${{ inputs.build }}"
+          BUILD="$INPUT_BUILD"
           [ -z "$BUILD" ] && BUILD=$(grep -m1 'versionCode' "app android/android/app/build.gradle" | grep -o '[0-9]*')
-          DELETE_VERSION="${{ inputs.delete-version }}"
+          DELETE_VERSION="$INPUT_DELETE_VERSION"
           echo "action=$ACTION" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
@@ -73,20 +81,24 @@ jobs:
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          VER_OUT: ${{ steps.ver.outputs.version }}
+          BUILD_OUT: ${{ steps.ver.outputs.build }}
+          WHATS_NEW: ${{ inputs.whats-new || 'Correcciones y mejoras' }}
         run: |
           node scripts/submit-testflight.mjs \
-            --version "${{ steps.ver.outputs.version }}" \
-            --build "${{ steps.ver.outputs.build }}" \
-            --whats-new "${{ inputs.whats-new || 'Correcciones y mejoras' }}"
+            --version "$VER_OUT" \
+            --build "$BUILD_OUT" \
+            --whats-new "$WHATS_NEW"
       - name: Sacar del envío de revisión la versión actual
         if: steps.ver.outputs.action == 'cancel-review'
         env:
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          DELETE_VER_OUT: ${{ steps.ver.outputs.delete-version }}
         run: |
-          ARGS="--cancel-review --platform IOS"
-          if [ -n "${{ steps.ver.outputs.delete-version }}" ]; then
-            ARGS="$ARGS --delete-version ${{ steps.ver.outputs.delete-version }}"
+          if [ -n "$DELETE_VER_OUT" ]; then
+            node scripts/submit-testflight.mjs --cancel-review --platform IOS --delete-version "$DELETE_VER_OUT"
+          else
+            node scripts/submit-testflight.mjs --cancel-review --platform IOS
           fi
-          node scripts/submit-testflight.mjs $ARGS

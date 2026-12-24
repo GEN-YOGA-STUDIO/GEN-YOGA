@@ -19,7 +19,7 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.create-portal-session]
-verify_jwt = false
+verify_jwt = true
 
 # v18.20: cancelar/reactivar la renovación de la suscripción de Stripe desde
 # el perfil. Exige JWT válido y la función lo revalida dentro igual que el
@@ -37,9 +37,13 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
-# Administrative product listing directly from Stripe
+# Administrative product listing directly from Stripe (JWT + staff/admin required)
 [functions.list-stripe-products]
-verify_jwt = false
+verify_jwt = true
+
+# Email notifications to professionals (JWT required; server checks role & recipient)
+[functions.send-email-notification]
+verify_jwt = true
 
 # Password recovery via email code: called logged-out. The functions throttle,
 # never reveal account existence and verify single-use hashed codes server-side.

@@ -456,7 +456,11 @@ console.log('\n--- 7. Ficheros borrados y migraciones ---');
   for (const f of migDeleted) {
     gate('migration-deleted', `migración '${f}' eliminada`, 'las migraciones son append-only: lo ya aplicado no se puede borrar');
   }
-  const rest = deleted.filter((f) => !f.startsWith('supabase/migrations/'));
+  const rest = deleted.filter(
+    (f) =>
+      !f.startsWith('supabase/migrations/') &&
+      !/^(?:ultima version\/)?app (?:android|ios)\/www\/supabase\//.test(f),
+  );
   // Corpus actual para buscar referencias (worktree o HEAD).
   let corpus = '';
   const corpusFiles = [...pages, ...browserJs, 'public-calendar.css', 'tailwind-compiled.css'];

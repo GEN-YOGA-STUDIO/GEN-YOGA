@@ -95,11 +95,20 @@ jobs:
               TITLE='🌙 Chequeo nocturno: producción con fallos'
               LABEL='producción'
             fi
-            Q="[.[] | select(((.body // \"\") | contains(\"$MARK\")) or .title == \"$TITLE\")][0].number // empty"
-            N=$(gh issue list --state open --label "$LABEL" --limit 100 --json number,title,body --jq "$Q" 2>/dev/null || true)
+            # Seguridad v19: solo se aceptan issues creados por github-actions[bot] o el propietario del repo
+            # para impedir prompt-injection desde issues abiertos por terceros en el repositorio público.
+            Q="[.[] | select((.author.login == \"github-actions[bot]\" or .author.login == \"app/github-actions\" or .authorAssociation == \"OWNER\") and (((.body // \"\") | contains(\"$MARK\")) or .title == \"$TITLE\"))][0].number // empty"
+            N=$(gh issue list --state open --label "$LABEL" --limit 100 --json number,title,body,author,authorAssociation --jq "$Q" 2>/dev/null || true)
             if [ -z "$N" ]; then
-              # Respaldo: por si la etiqueta se renombró o se quitó a mano
-              N=$(gh issue list --state open --limit 100 --json number,title,body --jq "$Q" 2>/dev/null || true)
+              N=$(gh issue list --state open --limit 100 --json number,title,body,author,authorAssociation --jq "$Q" 2>/dev/null || true)
+            fi
+          fi
+          if [ -n "$N" ]; then
+            # Revalidar autoría del issue incluso en disparo por etiqueta o manual
+            AUTH_OK=$(gh issue view "$N" --json author,authorAssociation --jq '(.author.login == "github-actions[bot]" or .author.login == "app/github-actions" or .authorAssociation == "OWNER")' 2>/dev/null || echo "false")
+            if [ "$AUTH_OK" != "true" ]; then
+              echo "⛔ Issue #$N rechazado por seguridad: solo se procesan issues creados por github-actions[bot] o OWNER."
+              N=""
             fi
           fi
           if [ -z "$N" ]; then
@@ -180,7 +189,7 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         run: |
           if ! command -v opencode >/dev/null 2>&1; then
-            npm i -g opencode-ai || curl -fsSL https://opencode.ai/install | bash
+            npm i -g opencode-ai
           fi
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.opencode/bin:$PATH"
@@ -223,7 +232,7 @@ jobs:
           VERIFY="npm run check:nightly"
           if printf '%s' "$ISSUE_LABELS" | grep -qw 'cert'; then VERIFY="npm run check:cert"; fi
           if [ -z "$(git status --porcelain | grep -v '^?? nightly-reports/' | grep -v '^?? autofix-log.txt' | grep -v '^?? verify-log.txt' || true)" ]; then
-            gh issue comment "$N" --body "🤖 El agente terminó sin proponer cambios. Log (cola): $(tail -20 autofix-log.txt | head -c 1500)"
+            gh issue comment "$N" --body "🤖 El agente terminó sin proponer cambios. Consulta el log privado de la ejecución en GitHub Actions."
             exit 0
           fi
           if timeout 20m $VERIFY > verify-log.txt 2>&1; then
@@ -237,6 +246,6 @@ jobs:
             gh pr create --title "🤖 Autofix nocturno del issue #$N" --body "Generado por el workflow \`Autofix nocturno con IA\`.\n\nFixes #$N.\n\nVerificación: \`$VERIFY\` en verde (ver log de la ejecución)." --base main --head "$BR"
             gh issue comment "$N" --body "✅ Verificación en verde. PR abierto para revisión humana."
           else
-            gh issue comment "$N" --body "⚠️ El agente propuso cambios pero \`$VERIFY\` sigue en rojo. Cola de la verificación: $(tail -30 verify-log.txt | head -c 2000). Revisión humana necesaria."
+            gh issue comment "$N" --body "⚠️ El agente propuso cambios pero \`$VERIFY\` sigue en rojo. Consulta los detalles en la ejecución de GitHub Actions. Revisión humana necesaria."
             exit 1
           fi

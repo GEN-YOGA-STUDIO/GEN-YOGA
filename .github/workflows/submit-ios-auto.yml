@@ -29,6 +29,9 @@ on:
         required: false
         default: 'Correcciones y mejoras'
 
+permissions:
+  contents: read
+
 jobs:
   auto-submit:
     runs-on: ubuntu-latest
@@ -40,10 +43,13 @@ jobs:
           node-version: 22
       - name: Resolver versión/build
         id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build }}
         run: |
-          VERSION="${{ inputs.version }}"
+          VERSION="$INPUT_VERSION"
           [ -z "$VERSION" ] && VERSION=$(node -e "const fs = require('fs'); const v = fs.existsSync('app-version.json') ? require('./app-version.json').short : require('./package.json').version.split('.').slice(0,2).join('.'); console.log(v);")
-          BUILD="${{ inputs.build }}"
+          BUILD="$INPUT_BUILD"
           [ -z "$BUILD" ] && BUILD=$(grep -m1 'versionCode' "app android/android/app/build.gradle" | grep -o '[0-9]*')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
@@ -52,9 +58,12 @@ jobs:
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          VER_OUT: ${{ steps.ver.outputs.version }}
+          BUILD_OUT: ${{ steps.ver.outputs.build }}
+          WHATS_NEW: ${{ inputs.whats-new || 'Correcciones y mejoras' }}
         run: |
           node scripts/submit-testflight.mjs \
             --auto \
-            --version "${{ steps.ver.outputs.version }}" \
-            --build "${{ steps.ver.outputs.build }}" \
-            --whats-new "${{ inputs.whats-new || 'Correcciones y mejoras' }}"
+            --version "$VER_OUT" \
+            --build "$BUILD_OUT" \
+            --whats-new "$WHATS_NEW"
