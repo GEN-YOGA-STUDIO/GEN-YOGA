@@ -727,7 +727,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     browser,
     base,
     email: process.env.GEN_YOGA_TEST_EMAIL || 'prueba@prueba.com',
-    password: process.env.GEN_YOGA_TEST_PASSWORD || 'prueba',
+    password: process.env.GEN_YOGA_TEST_PASSWORD || '',
     personas: wanted,
     full,
     artifactsDir: noWrite ? null : outDir,

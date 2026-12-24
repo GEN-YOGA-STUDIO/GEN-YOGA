@@ -31,7 +31,7 @@ const BASE = (process.env.PROD_BASE_URL || (isCert
   ? (process.env.CERT_BASE_URL || 'https://gen-yoga-studio.github.io/GEN-YOGA-CERT')
   : 'https://genyoga.studio')).replace(/\/+$/, '');
 const EMAIL = process.env.GEN_YOGA_TEST_EMAIL || 'prueba@prueba.com';
-const PASSWORD = process.env.GEN_YOGA_TEST_PASSWORD || 'prueba';
+const PASSWORD = process.env.GEN_YOGA_TEST_PASSWORD || '';
 const COMMIT = process.env.GITHUB_SHA || '';
 
 const outDir = path.join(root, 'nightly-reports');
