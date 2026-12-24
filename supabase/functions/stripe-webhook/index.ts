@@ -261,12 +261,30 @@ serve(async (req) => {
       // Always retrieve through the client pinned to 2023-10-16. This normalises
       // period fields even when the incoming webhook uses a newer Stripe shape.
       const subscription = await stripe.subscriptions.retrieve(eventSubscription.id)
+      let isEntitledUpdate =
+        event.type !== 'customer.subscription.deleted' &&
+        subscriptionIsEntitled(subscription.status)
+      // Evitar otorgar un periodo gratis si Stripe emite customer.subscription.updated
+      // al abrir el nuevo ciclo antes de cobrar la factura (incidencia 23-dic-2026:
+      // la tarjeta falló una hora después en invoice.payment_failed).
+      if (isEntitledUpdate && subscription.status === 'active' && subscription.latest_invoice) {
+        try {
+          const latestInv = typeof subscription.latest_invoice === 'string'
+            ? await stripe.invoices.retrieve(subscription.latest_invoice)
+            : subscription.latest_invoice
+          if (latestInv && !(latestInv.paid === true || latestInv.status === 'paid')) {
+            isEntitledUpdate = false
+          }
+        } catch (invErr) {
+          console.warn('No se pudo verificar latest_invoice en subscription.updated:', subscription.id, invErr instanceof Error ? invErr.message : String(invErr))
+        }
+      }
       await syncSubscriptionEvent(
         supabase,
         event,
         subscription,
         catalog,
-        event.type !== 'customer.subscription.deleted' && subscriptionIsEntitled(subscription.status),
+        isEntitledUpdate,
       )
     } else if (event.type === 'charge.refunded') {
       // S1: un reembolso en Stripe anula automáticamente los créditos que

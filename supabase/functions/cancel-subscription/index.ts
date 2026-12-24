@@ -40,7 +40,7 @@ import {
 
 const MEMBERSHIP_PURCHASE_TYPES = new Set(['bono_inicial', 'bono_mensual', 'bono_ilimitado'])
 const CANCELLABLE_STATUSES = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'])
-const REACTIVATABLE_STATUSES = new Set(['active', 'trialing', 'past_due'])
+const REACTIVATABLE_STATUSES = new Set(['active', 'trialing'])
 
 function isOwnedMembershipSubscription(subscription: Stripe.Subscription, userId: string): boolean {
   if (!subscription.livemode) return false
@@ -98,17 +98,45 @@ serve(async (req) => {
 
     const stripe = createStripeClient(config)
     const supabase = createAdminClient(config)
-    // La identidad sale SOLO del JWT: nunca de un user_id del cuerpo.
+    // La identidad del actor sale SOLO del JWT. Un administrador activo puede
+    // indicar target_user_id para gestionar la renovación de otro cliente.
     const user = await getAuthenticatedUser(req, supabase, true)
+
+    const requestedTargetUserId = String(body.target_user_id || '').trim()
+    let targetUserId = user!.id
+    let actorIsAdmin = false
+
+    if (requestedTargetUserId && requestedTargetUserId !== user!.id) {
+      if (!isUuid(requestedTargetUserId)) {
+        throw new HttpError(400, 'El identificador del usuario objetivo no es válido.')
+      }
+      const { data: actorProfile, error: actorError } = await supabase
+        .from('profiles')
+        .select('rol, activo, account_deletion_pending')
+        .eq('id', user!.id)
+        .maybeSingle()
+      const actorRole = String(actorProfile?.rol || '').trim().toLowerCase()
+      if (
+        actorError ||
+        !actorProfile ||
+        actorRole !== 'admin' ||
+        actorProfile.activo === false ||
+        actorProfile.account_deletion_pending === true
+      ) {
+        throw new HttpError(403, 'Solo un administrador activo puede gestionar la renovación de otro usuario.')
+      }
+      actorIsAdmin = true
+      targetUserId = requestedTargetUserId
+    }
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('stripe_customer_id, stripe_subscription_id, account_deletion_pending')
-      .eq('id', user!.id)
+      .eq('id', targetUserId)
       .single()
 
     if (profileError || !profile) {
-      throw new Error('No se pudo cargar el perfil de facturación.')
+      throw new HttpError(404, 'No se pudo cargar el perfil de facturación del usuario.')
     }
     if (profile.account_deletion_pending) {
       throw new HttpError(409, 'La cuenta se está eliminando y ya no se pueden gestionar suscripciones.')
@@ -128,7 +156,7 @@ serve(async (req) => {
     }
 
     const byMetadata = await stripe.subscriptions.search({
-      query: `metadata['app_user_id']:'${user!.id}'`,
+      query: `metadata['app_user_id']:'${targetUserId}'`,
       limit: 100,
     })
     if (byMetadata.has_more) {
@@ -162,7 +190,7 @@ serve(async (req) => {
     // renovación activa y no debe ofrecerse como «cancelable».
     const TERMINATED_STATUSES = new Set(['canceled', 'incomplete_expired'])
     const allOwned = [...candidates.values()].filter((subscription) =>
-      isOwnedMembershipSubscription(subscription, user!.id),
+      isOwnedMembershipSubscription(subscription, targetUserId),
     )
     const owned = allOwned.filter((subscription) =>
       !TERMINATED_STATUSES.has(subscription.status),
@@ -243,7 +271,7 @@ serve(async (req) => {
           p_event_id: eventId,
           p_event_type: syncEventType,
           p_event_created: Math.max(nowSeconds, bounds.start) + idx,
-          p_user_id: user!.id,
+          p_user_id: targetUserId,
           p_subscription_id: sub.id,
           p_customer_id: subCustomerId,
           p_price_id: priceId,
@@ -280,6 +308,8 @@ serve(async (req) => {
       return jsonResponse({
         ok: true,
         action,
+        target_user_id: targetUserId,
+        managed_by_admin: actorIsAdmin,
         hasRecurringSubscription: owned.length > 0,
         changed: syncedCount > 0,
         period_created: periodCreated,
@@ -304,13 +334,15 @@ serve(async (req) => {
                 stripe_subscription_status: latestTerminated.status,
                 stripe_cancel_at_period_end: false,
               })
-              .eq('id', user!.id)
+              .eq('id', targetUserId)
           } catch (_) { /* limpieza optimista */ }
         }
       }
       return jsonResponse({
         ok: true,
         action,
+        target_user_id: targetUserId,
+        managed_by_admin: actorIsAdmin,
         hasRecurringSubscription: false,
         changed: false,
         subscriptions: [],
@@ -334,7 +366,7 @@ serve(async (req) => {
             subscription.id,
             { cancel_at_period_end: desiredCancelAtPeriodEnd },
             {
-              idempotencyKey: `genyoga-subscription-${action}:${user!.id}:${subscription.id}:${idempotencyNonce}`,
+              idempotencyKey: `genyoga-subscription-${action}:${targetUserId}:${subscription.id}:${idempotencyNonce}`,
             },
           )
           changed.push(current)
@@ -382,7 +414,7 @@ serve(async (req) => {
             stripe_current_period_end: endIso,
             stripe_cancel_at_period_end: primary.cancel_at_period_end,
           })
-          .eq('id', user!.id)
+          .eq('id', targetUserId)
         if (syncError) {
           console.warn('Foto de perfil tras gestionar la renovación no aplicada (lo cerrará el webhook):', syncError.message)
         }
@@ -404,6 +436,8 @@ serve(async (req) => {
     return jsonResponse({
       ok: true,
       action,
+      target_user_id: targetUserId,
+      managed_by_admin: actorIsAdmin,
       hasRecurringSubscription: true,
       changed: changed.length > 0,
       subscriptions,

@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v19.1.0 — 24 dic 2026 · Desarrollo
+
+- **Descripción:** Permitir a administradores cancelar y gestionar la autorrenovacion Stripe de bonos y blindar webhook ante facturas impagadas (ámbito: bonos)
+- **Validación:** npm test
+- **Tag:** `v19.1`
+- **Contabilidad B:** sin importe (0)
+- **Informe:** `docs/informes/v19.1.0.md`
+
 ## v19.0.0 — 24 dic 2026 · Desarrollo
 
 - **Descripción:** Parche integral de ciberseguridad v19: blindaje Supabase RLS/RPC/Storage, Edge Functions, CSP, XSS, apps moviles y CI/CD (ámbito: seguridad)
