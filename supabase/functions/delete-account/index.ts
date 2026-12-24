@@ -298,13 +298,16 @@ serve(async (req) => {
 
     const { data: actorProfile, error: actorProfileError } = await supabase
       .from('profiles')
-      .select('rol')
+      .select('rol, activo, account_deletion_pending')
       .eq('id', actor!.id)
       .maybeSingle()
     if (actorProfileError) throw new Error('No se pudo comprobar el rol del solicitante.')
 
     const deletingSelf = targetUserId === actor!.id
-    const actorIsAdmin = String(actorProfile?.rol || '').trim().toLowerCase() === 'admin'
+    const actorIsAdmin =
+      String(actorProfile?.rol || '').trim().toLowerCase() === 'admin' &&
+      actorProfile?.activo !== false &&
+      actorProfile?.account_deletion_pending !== true
     if (!deletingSelf && !actorIsAdmin) {
       throw new HttpError(403, 'No tienes permiso para eliminar esta cuenta.')
     }
@@ -332,6 +335,7 @@ serve(async (req) => {
         .from('profiles')
         .select('id', { count: 'exact', head: true })
         .ilike('rol', 'admin')
+        .neq('activo', false)
         .neq('id', targetUserId)
       if (adminCountError || remainingAdminCount === null) {
         throw new Error('No se pudo comprobar el número de administradores.')
