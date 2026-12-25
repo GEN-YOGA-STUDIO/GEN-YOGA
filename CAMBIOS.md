@@ -24,6 +24,14 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea (lo hace scripts/registrar-cambio.mjs) -->
 
+## v19.2.1 — 25 dic 2026 · Incidencia
+
+- **Descripción:** Ajustes visuales tras auditoría QA en vivo (retratos Silvia y Ángel, logo centrado, rejilla sin huérfana, 7 días sin recorte, paleta cálida y calendario web) (ámbito: ui)
+- **Validación:** npm run check:release · npm run check:regression · npm run check:web · npm run check:twins · npm run check:sync · npm run check:deploy · npm run check:cambios
+- **Tag:** `v19.2.1`
+- **Contabilidad B:** sin línea propia (mantenimiento mensual)
+- **Informe:** `docs/informes/v19.2.1.md`
+
 ## v19.2.0 — 25 dic 2026 · Desarrollo
 
 - **Descripción:** Unificación tipográfica a Montserrat (3 niveles), limpieza de textos y rediseño UX de app según review (ámbito: ui)

@@ -127,7 +127,7 @@ const translations = {
         "modal_history_vision_p2": "Estudio GEN Yoga aspira a ofrecer una atención plena al usuario – al prójimo, en sinergia con Farmacia Q19, para contribuir a la reGENeración personal y colectiva de quienes lo forman, sus clientes, sus profesionales, su dirección, haciendo de Albacete una comunidad activa y atractiva, comprometida con la salud integral.",
         "modal_history_value_title": "Propuesta de Valor",
         "modal_history_value_bullet1_title": "• Prevención e Integración:",
-        "modal_history_value_bullet1_desc": "combina yoga y prácticas conscientes, físicas y espirituales, con un enfoque riguroso, desde la ética clínica y la evidencia farmacológica, por ejemplo, la Respiración SOMA o el yoga terapéutico, promoviendo salud real y responsable.",
+        "modal_history_value_bullet1_desc": "Combina yoga y prácticas conscientes, físicas y espirituales, con un enfoque riguroso, desde la ética clínica y la evidencia farmacológica, por ejemplo, la Respiración SOMA o el yoga terapéutico, promoviendo salud real y responsable.",
         "modal_history_value_bullet1_sub": "Para ello, atiende las comorbilidades que causan malestar, dolor o enfermedad, como la alimentación, el estado físico y mental, y la gestión emocional.",
         "modal_history_value_bullet2_title": "• Acompañamiento Personalizado:",
         "modal_history_value_bullet2_desc": "Brinda confianza, seguridad y respeto mediante procesos individuales y continuados para cada persona.",
@@ -3219,8 +3219,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 langDiv.style.top = `calc(var(--gy-notch-shield-height, 42px) + ${marqueeHeight + 10}px)`;
                 langDiv.style.right = '16px';
             } else {
-                langDiv.style.top = (certBannerHeight + marqueeHeight + 16) + 'px'; // Positioned mathematically below cert banner & marquee
-                langDiv.style.right = '24px';
+                if (window.innerWidth < 768) {
+                    langDiv.style.position = 'absolute';
+                    langDiv.style.top = (certBannerHeight + marqueeHeight + 10) + 'px';
+                    langDiv.style.right = '14px';
+                } else {
+                    langDiv.style.top = (certBannerHeight + marqueeHeight + 16) + 'px'; // Positioned mathematically below cert banner & marquee
+                    langDiv.style.right = '24px';
+                }
             }
             langDiv.style.bottom = 'auto';
             langDiv.style.left = 'auto';
@@ -3266,7 +3272,7 @@ document.addEventListener('DOMContentLoaded', () => {
         langDiv.style.color = '#f8f6f2'; // Brand cream text
         langDiv.style.boxShadow = isNative ? '0 4px 14px rgba(38, 22, 12, 0.35)' : '0 6px 16px rgba(38, 22, 12, 0.2)';
         langDiv.style.userSelect = 'none';
-        langDiv.style.fontFamily = 'system-ui, -apple-system, sans-serif';
+        langDiv.style.fontFamily = "'Montserrat Arabic', Montserrat, sans-serif";
         langDiv.style.pointerEvents = 'auto'; // Ensure clicks are always received
         if (isNative) {
             langDiv.style.touchAction = 'manipulation';
@@ -3313,7 +3319,7 @@ function initCookieConsentBanner() {
         banner.style.borderTop = '2px solid #ab593d';
         banner.style.boxShadow = '0 -4px 20px rgba(0,0,0,0.35)';
         banner.style.padding = '16px 20px';
-        banner.style.fontFamily = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        banner.style.fontFamily = "'Montserrat Arabic', Montserrat, sans-serif";
 
         const bannerText = typeof t === 'function' ? t('cookie_banner_text') : 'Utilizamos cookies propias y de terceros con fines técnicos, analíticos y de seguridad conforme a nuestra <a href="politica-privacidad.html" style="color:#e06b53; text-decoration:underline; font-weight:600;">Política de Privacidad</a> y <a href="aviso-legal.html" style="color:#e06b53; text-decoration:underline; font-weight:600;">Aviso Legal</a>. Puedes aceptar todas las cookies o rechazar las no necesarias.';
         const rejectText = typeof t === 'function' ? t('cookie_reject') : 'Rechazar no necesarias';
