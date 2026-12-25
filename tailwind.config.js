@@ -26,9 +26,9 @@ module.exports = {
         '200': '50rem',
       },
       fontFamily: {
-        serif: ['Ubuntu', 'sans-serif'],
+        serif: ['"Montserrat Arabic"', 'Montserrat', 'sans-serif'],
         sans: ['"Montserrat Arabic"', 'Montserrat', 'sans-serif'],
-        ubuntu: ['Ubuntu', 'sans-serif']
+        ubuntu: ['"Montserrat Arabic"', 'Montserrat', 'sans-serif']
       }
     }
   }

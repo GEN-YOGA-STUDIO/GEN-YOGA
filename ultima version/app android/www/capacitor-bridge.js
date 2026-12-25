@@ -369,7 +369,7 @@
       wrap.setAttribute('aria-live', 'assertive');
       wrap.style.cssText = 'position:fixed;inset:0;z-index:13000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(38,22,12,0.52);backdrop-filter:blur(4px);';
       wrap.innerHTML =
-        '<div style="background:#faf7f2;color:#3c2a21;max-width:360px;width:100%;border-radius:22px;padding:22px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.32);border:1px solid rgba(78,52,46,0.14);font-family:system-ui,-apple-system,sans-serif">' +
+        '<div style="background:#faf7f2;color:#3c2a21;max-width:360px;width:100%;border-radius:22px;padding:22px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.32);border:1px solid rgba(78,52,46,0.14);font-family:Montserrat Arabic,Montserrat,sans-serif">' +
           '<div style="width:46px;height:46px;margin:0 auto 12px;border-radius:14px;background:rgba(171,89,61,0.14);color:#ab593d;display:grid;place-items:center;font-size:22px;font-weight:800">!</div>' +
           '<h3 id="gy-eb-title" style="margin:0 0 8px;font-size:17px;font-weight:800;color:#26160c">Ha ocurrido un problema inesperado</h3>' +
           '<p id="gy-eb-desc" style="margin:0 0 16px;font-size:13px;line-height:1.45;color:rgba(60,42,33,0.82)">Es posible que la conexión se haya interrumpido. Puedes reintentar sin perder tu sesión.</p>' +
@@ -2706,7 +2706,7 @@
         el.setAttribute('aria-modal', 'true');
         el.style.cssText = 'position:fixed;inset:0;z-index:14000;background:#f6f1e8;color:#26160c;' +
           'display:flex;align-items:center;justify-content:center;padding:calc(max(env(safe-area-inset-top,0px),16px)) 22px calc(max(env(safe-area-inset-bottom,0px),20px));' +
-          'font-family:system-ui,-apple-system,sans-serif;text-align:center;';
+          'font-family:Montserrat Arabic,Montserrat,sans-serif;text-align:center;';
         el.innerHTML =
           '<div style="max-width:420px;width:100%;background:#ffffff;border-radius:26px;padding:28px 22px;box-shadow:0 16px 42px rgba(38,22,12,0.12);border:1px solid rgba(78,52,46,0.12)">' +
             '<div id="gy-rbo-icon" style="width:62px;height:62px;margin:0 auto 14px;border-radius:50%;background:rgba(171,89,61,0.12);display:flex;align-items:center;justify-content:center;font-size:28px">🪷</div>' +
@@ -2790,7 +2790,7 @@
           'bottom:calc(max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px),12px) + 74px);' +
           'z-index:11500;max-width:540px;margin:0 auto;background:#26160c;color:#faf7f2;border-radius:18px;padding:12px 14px;' +
           'box-shadow:0 10px 28px rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.14);' +
-          'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;';
+          'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:Montserrat Arabic,Montserrat,sans-serif;';
         banner.innerHTML =
           '<div style="min-width:0;flex:1 1 160px">' +
             '<div id="gy-su-title" style="font-size:13px;font-weight:800;line-height:1.25"></div>' +

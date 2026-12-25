@@ -161,7 +161,7 @@ assert.doesNotMatch(galleryRenderer, /renderTeacherClassLinks\(prof,\s*['"]card[
 assert.match(maestros, /renderTeacherClassLinks\(prof,\s*['"]modal['"]\)/);
 assert.match(maestros, /\.teachers-gallery__grid\s*\{[\s\S]*?align-items:\s*start;/);
 assert.doesNotMatch(maestros, /\.teachers-gallery__grid--4\s*\{[\s\S]*?align-items:\s*flex-end;/);
-assert.match(maestros, /\.teacher-modal__section-title\s*\{[\s\S]*?font-family:\s*['"]Ubuntu['"][\s\S]*?font-weight:\s*700;/);
+assert.match(maestros, /\.teacher-modal__section-title\s*\{[\s\S]*?font-family:\s*['"]Montserrat Arabic['"][\s\S]*?font-weight:\s*700;/);
 assert.match(maestros, /\.teacher-modal__section-text\s*\{[\s\S]*?font-family:\s*['"]Montserrat Arabic['"][\s\S]*?font-weight:\s*300;/);
 assert.match(maestros, /id:\s*['"]isabel-local['"]/);
 assert.match(maestros, /Psiconeuroinmunología Clínica \(PNI\) \| consultas/);
