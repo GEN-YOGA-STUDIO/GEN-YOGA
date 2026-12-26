@@ -144,8 +144,24 @@ if (CANCEL_REVIEW) {
   } else {
     console.log(`  🛑 Sacando ${inFlight.id} (${inFlight.attributes?.state}) del envío a revisión...`);
 
-    // 1) PATCH submitted=false (ruta clásica; Apple ya la rechaza con 409)
+    // 1) PATCH canceled=true (API oficial de App Store Connect v1 para cancelar un envío en WAITING_FOR_REVIEW)
+    let canceled = false;
     try {
+      await auth('PATCH', `/v1/reviewSubmissions/${inFlight.id}`, {
+        data: {
+          type: 'reviewSubmissions',
+          id: inFlight.id,
+          attributes: { canceled: true },
+        },
+      });
+      canceled = true;
+      console.log('  ✅ Envío cancelado (canceled=true): la versión vuelve a estado editable.');
+    } catch (err) {
+      console.warn(`  ⚠️ PATCH canceled=true no aplica aquí: ${err.message}`);
+    }
+
+    // 1b) Fallback clásico submitted=false
+    if (!canceled) try {
       await auth('PATCH', `/v1/reviewSubmissions/${inFlight.id}`, {
         data: {
           type: 'reviewSubmissions',
@@ -153,10 +169,15 @@ if (CANCEL_REVIEW) {
           attributes: { submitted: false },
         },
       });
+      canceled = true;
       console.log('  ✅ Envío cancelado (submitted=false): la versión vuelve a estado editable.');
     } catch (err) {
       console.warn(`  ⚠️ PATCH submitted=false no aplica aquí: ${err.message}`);
     }
+
+    if (canceled) {
+      // Ya cancelado: saltar pasos de borrado de ítems
+    } else {
 
     // 2) Desvincular la versión del envío borrando sus ítems
     let items = [];
@@ -188,6 +209,7 @@ if (CANCEL_REVIEW) {
       } catch (err) {
         console.warn(`  ⚠️ No se pudo eliminar el envío ${inFlight.id}: ${err.message}`);
       }
+    }
     }
   }
 
