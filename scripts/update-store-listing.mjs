@@ -167,7 +167,7 @@ async function apple() {
       let set = sets.find((s) => s.attributes.screenshotDisplayType === displayType);
       if (!set) {
         if (DRY) { log(`    🧪 [dry-run] se crearía el set ${displayType}`); continue; }
-        set = (await api('POST', '/v1/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotType: displayType }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: localization.id } } } } })).data;
+        set = (await api('POST', '/v1/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: displayType }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: localization.id } } } } })).data;
         log(`    ✅ Set ${displayType} creado`);
       }
       const existing = (await api('GET', `/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`)).data || [];
