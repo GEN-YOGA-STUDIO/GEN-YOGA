@@ -17,6 +17,14 @@ Historial independiente de versiones de las aplicaciones nativas para **Google P
 
 <!-- entradas-nuevas: las inserciones nuevas van justo debajo de esta línea -->
 
+## v18.16.1 (Build 306) — 26 dic 2026 · Parche / Hotfix
+
+- **Ámbito:** Apps móviles independientes (Android e iOS).
+- **Descripción:** Unificar nombre exacto a Gen Yoga en iOS, Android, manifest y fichas oficiales (App Store y Google Play)
+- **Build:** #306 (versionCode / CURRENT_PROJECT_VERSION)
+- **Tiendas:** Preparado para subida a Google Play y Apple TestFlight.
+
+
 ## v18.16.0 (Build 305) — 26 dic 2026 · Nueva funcionalidad
 
 - **Ámbito:** Apps móviles independientes (Android e iOS).

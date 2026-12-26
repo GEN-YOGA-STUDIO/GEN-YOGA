@@ -1,4 +1,4 @@
-# Ficha de tienda (App Store + Google Play) · GEN Yoga
+# Ficha de tienda (App Store + Google Play) · Gen Yoga
 
 Textos y capturas de la ficha pública, versionados en el repo y subidos con `scripts/update-store-listing.mjs`.
 
