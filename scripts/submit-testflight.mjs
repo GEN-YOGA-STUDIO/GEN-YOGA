@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Automatiza el proceso post-TestFlight de App Store Connect:
 //   1. Localiza la app por bundleId.
@@ -294,6 +297,37 @@ if (version) {
     version = patched.data;
     console.log(`  ♻️ Versión ${stale.attributes?.versionString} absorbida → ${VERSION} (${version.id})`);
   }
+}
+
+// 2.5 Sincronizar nombre visible en App Store Connect (appInfoLocalizations) desde docs/store-listing/textos.json
+try {
+  const storeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const textosPath = path.join(storeRoot, 'docs/store-listing/textos.json');
+  if (fs.existsSync(textosPath)) {
+    const storeTextos = JSON.parse(fs.readFileSync(textosPath, 'utf8'));
+    const infos = (await auth('GET', `/v1/apps/${app.id}/appInfos?limit=10`))?.data || [];
+    const editableInfo = infos.find((i) => ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'].includes(i.attributes?.appStoreState));
+    if (editableInfo) {
+      const infoLocs = (await auth('GET', `/v1/appInfos/${editableInfo.id}/appInfoLocalizations?limit=50`))?.data || [];
+      for (const loc of ['es-ES', 'en-US']) {
+        const wantedName = storeTextos.apple?.[loc]?.name;
+        if (!wantedName) continue;
+        const infoLoc = infoLocs.find((l) => l.attributes?.locale === loc);
+        if (infoLoc && infoLoc.attributes?.name !== wantedName) {
+          try {
+            await auth('PATCH', `/v1/appInfoLocalizations/${infoLoc.id}`, {
+              data: { type: 'appInfoLocalizations', id: infoLoc.id, attributes: { name: wantedName } },
+            });
+            console.log(`  ✅ Nombre App Store (${loc}): "${infoLoc.attributes?.name}" → "${wantedName}"`);
+          } catch (nameErr) {
+            console.log(`  ⚠️ No se pudo actualizar nombre App Store (${loc}) a "${wantedName}": ${nameErr.message}`);
+          }
+        }
+      }
+    }
+  }
+} catch (syncNameErr) {
+  console.log(`  ⚠️ Sincronización de nombre App Store omitida: ${syncNameErr.message}`);
 }
 
 // 3. Esperar build procesado (hasta ~40 min)

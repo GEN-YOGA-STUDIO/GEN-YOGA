@@ -30,6 +30,7 @@ const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex');
 function validate() {
   const errs = [];
   for (const [loc, t] of Object.entries(textos.apple)) {
+    if (t.name && t.name.length > 30) errs.push(`apple/${loc} name ${t.name.length}>30`);
     if (t.description.length > 4000) errs.push(`apple/${loc} description ${t.description.length}>4000`);
     if (t.keywords.length > 100) errs.push(`apple/${loc} keywords ${t.keywords.length}>100`);
     if (t.whatsNew.length > 4000) errs.push(`apple/${loc} whatsNew ${t.whatsNew.length}>4000`);
@@ -79,6 +80,39 @@ async function apple() {
   const app = (await api('GET', '/v1/apps?filter[bundleId]=com.genyoga.app&limit=1')).data?.[0];
   if (!app) throw new Error('App no encontrada por bundleId com.genyoga.app');
   log(`  App: ${app.attributes?.name} (${app.id})`);
+
+  // Actualizar nombre visible de la app en App Store (appInfoLocalizations) si existe una appInfo editable
+  try {
+    const infos = (await api('GET', `/v1/apps/${app.id}/appInfos?limit=10`)).data || [];
+    const editableInfo = infos.find((i) => ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'].includes(i.attributes?.appStoreState));
+    if (editableInfo) {
+      const infoLocs = (await api('GET', `/v1/appInfos/${editableInfo.id}/appInfoLocalizations?limit=50`)).data || [];
+      for (const loc of ['es-ES', 'en-US']) {
+        const wantedName = textos.apple[loc]?.name;
+        if (!wantedName) continue;
+        const infoLoc = infoLocs.find((l) => l.attributes?.locale === loc);
+        if (infoLoc && infoLoc.attributes?.name !== wantedName) {
+          try {
+            await write(
+              () => api('PATCH', `/v1/appInfoLocalizations/${infoLoc.id}`, {
+                data: { type: 'appInfoLocalizations', id: infoLoc.id, attributes: { name: wantedName } },
+              }),
+              `Nombre App Store (${loc}) actualizado: "${infoLoc.attributes?.name}" → "${wantedName}"`,
+            );
+          } catch (nameErr) {
+            log(`  ⚠️ No se pudo cambiar el nombre App Store (${loc}) a "${wantedName}": ${nameErr.message}`);
+            log(`     Si Apple indica que "${wantedName}" ya está en uso, usa un nombre único (p. ej. "GEN Yoga Studio", máx 30 chars).`);
+          }
+        } else if (infoLoc) {
+          log(`  ✅ Nombre App Store (${loc}) ya es "${wantedName}"`);
+        }
+      }
+    } else {
+      log(`  ℹ️ Sin appInfo editable ahora mismo (${infos.map((i) => i.attributes?.appStoreState).join(', ') || 'ninguna'}): el nombre App Store se actualizará cuando la nueva versión sea editable.`);
+    }
+  } catch (infoErr) {
+    log(`  ⚠️ No se pudo inspeccionar appInfos (${infoErr.message}); continúa con textos y capturas.`);
+  }
 
   const versions = await api('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=50`);
   let version = (versions.data || []).find((v) => v.attributes.versionString === VERSION);
