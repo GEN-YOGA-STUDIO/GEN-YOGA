@@ -155,6 +155,19 @@ if (h.personas) {
   L.push(`${h.personas.passed}/${h.personas.total} recorridos limpios · fricción media **${h.personas.friction}/100** · ${h.personas.deadEnds} bloqueo(s) · ${h.personas.findings} hallazgo(s).`);
   L.push('');
 }
+if (h.audit360?.pillars) {
+  const lc = h.audit360.lifecycle || {};
+  L.push('## Auditoría Web 360°');
+  L.push('');
+  L.push(`Puntuación global: **${h.audit360.overallScore}/100 (${h.audit360.grade})** · 🆕 ${lc.new ?? 0} nuevos · 🔁 ${lc.persistent ?? 0} persistentes · ✅ ${lc.resolved ?? 0} resueltos.`);
+  L.push('');
+  L.push('| Pilar | Puntuación | P1 | P2 | P3 |');
+  L.push('| :--- | :---: | :---: | :---: | :---: |');
+  for (const [k, p] of Object.entries(h.audit360.pillars)) {
+    L.push(`| ${p.label || k} | **${p.score}/100** | ${p.p1 ?? 0} | ${p.p2 ?? 0} | ${p.p3 ?? 0} |`);
+  }
+  L.push('');
+}
 
 L.push('---');
 L.push('*Generado por el bucle nocturno. Un plan no es una predicción: la verificación completa decide si el PR es publicable.*');

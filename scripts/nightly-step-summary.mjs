@@ -103,7 +103,36 @@ if (plan?.health?.personas || actionData?.personas) {
   const p = plan?.health?.personas || actionData.personas;
   lines.push(`| **Personas** | 🧑‍🤝‍🧑 ${p.passed}/${p.total} limpias \| fricción **${p.friction}/100** \| ${p.deadEnds} bloqueo(s) \| ${p.findings} hallazgo(s) |`);
 }
+const a360 = plan?.health?.audit360 || actionData?.audit360 || fullReport?.audit360;
+if (a360?.pillars) {
+  const lc = a360.lifecycle || {};
+  lines.push(`| **Auditoría 360°** | 🧭 **${a360.overallScore}/100 (${a360.grade})** \| 🆕 ${lc.new ?? 0} · 🔁 ${lc.persistent ?? 0} · ✅ ${lc.resolved ?? 0} |`);
+}
 lines.push('');
+
+if (a360?.pillars) {
+  lines.push('### 🧭 Scorecard Auditoría Web 360° (6 pilares)');
+  lines.push('');
+  lines.push('| Pilar | Puntuación | Estado | P1 | P2 | P3 |');
+  lines.push('| :--- | :---: | :---: | :---: | :---: | :---: |');
+  for (const [k, p] of Object.entries(a360.pillars)) {
+    const icon = p.score >= 90 ? '🟢' : p.score >= 75 ? '🔵' : p.score >= 60 ? '🟠' : '🔴';
+    lines.push(`| **${p.label || k}** | **${p.score}/100** | ${icon} ${p.grade || '—'} | ${p.p1 ?? 0} | ${p.p2 ?? 0} | ${p.p3 ?? 0} |`);
+  }
+  lines.push('');
+  if (Array.isArray(a360.cwvSummary) && a360.cwvSummary.length) {
+    lines.push('<details>');
+    lines.push('<summary>⚡ <b>Core Web Vitals (LCP / CLS / FCP / TBT)</b></summary>');
+    lines.push('');
+    lines.push('| Página | Viewport | LCP | CLS | FCP | TBT |');
+    lines.push('| :--- | :---: | :---: | :---: | :---: | :---: |');
+    for (const r of a360.cwvSummary.slice(0, 8)) {
+      lines.push(`| \`${r.page}\` | ${r.viewport} | ${r.lcp != null ? `${r.lcp}ms` : '—'} | ${r.cls != null ? Number(r.cls).toFixed(3) : '—'} | ${r.fcp != null ? `${r.fcp}ms` : '—'} | ${r.tbt != null ? `${r.tbt}ms` : '—'} |`);
+    }
+    lines.push('</details>');
+    lines.push('');
+  }
+}
 
 // 3. Desglose por suites si tenemos el reporte completo
 if (fullReport?.results?.length) {

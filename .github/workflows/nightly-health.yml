@@ -61,6 +61,8 @@ jobs:
           npx -y playwright@$CORE_VER install --with-deps chromium
       - name: Chequeo nocturno contra producción
         id: check
+        env:
+          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
         run: npm run check:nightly
       - name: Subir informe
         if: always()

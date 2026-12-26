@@ -21,6 +21,7 @@ import { buildBriefing } from './nightly-briefing.mjs';
 import { computeCoverage } from './nightly-intelligence.mjs';
 import { runExtendedChecks } from './check-extended.mjs';
 import { renderPersonaMarkdown, simulatePersonas } from './personas-simulation.mjs';
+import { runAudit360 } from './audit-360.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // CERT_MODE=1: valida el entorno de certificación (base alternativa) con las
@@ -51,8 +52,10 @@ let browser = null;
 let activePage = null;
 const pendingSnaps = [];
 let personaReport = null;
+let audit360Report = null;
 let perfSummary = [];
 const skipPersonas = process.env.SKIP_PERSONAS === '1';
+const skipAudit360 = process.env.SKIP_AUDIT360 === '1';
 
 // Sospechosos habituales por suite (la IA los usa como punto de partida;
 // suspectsFor() añade además los ficheros citados en el propio error).
@@ -82,6 +85,12 @@ const SUITE_FILES = {
   'i18n-live': ['i18n.js', 'index.html', 'clases.html'],
   entrega: ['.github/workflows/deploy-pages.yml'],
   personas: ['index.html', 'clases.html', 'tarifas.html', 'profile.html'],
+  cwv: ['index.html', 'img/', 'tailwind-compiled.css'],
+  'a11y-axe': ['index.html', 'clases.html', 'tarifas.html', 'maestros.html', 'profile.html'],
+  'seo-aeo': ['index.html', 'sitemap.xml', 'robots.txt', 'llms.txt'],
+  'ux-cro': ['index.html', 'clases.html', 'tarifas.html', 'profile.html'],
+  'visual-brand': ['index.html', 'tailwind-compiled.css', 'fonts/', 'img/'],
+  'security-posture': ['index.html', '.github/workflows/deploy-pages.yml'],
 };
 const SUITE_REPRO = {
   disponibilidad: ['Abrir la URL indicada en un navegador', 'Debe responder HTTP 200 en <15s'],
@@ -109,6 +118,12 @@ const SUITE_REPRO = {
   'i18n-live': ['Cambiar ES→EN y volver en la landing', 'El H1 y el menú deben traducirse sin claves crudas'],
   entrega: ['Comprobar content-encoding y cache-control de HTML/JS'],
   personas: ['Ejecutar node scripts/personas-simulation.mjs --full', 'Reproducir el paso bloqueado con el dispositivo de la persona'],
+  cwv: ['Ejecutar npm run audit:360', 'Revisar LCP, CLS, FCP y TBT en nightly-reports/auditoria-web-latest.html'],
+  'a11y-axe': ['Ejecutar npm run audit:360', 'Revisar violaciones axe-core WCAG 2.2 AA'],
+  'seo-aeo': ['Ejecutar npm run audit:360', 'Revisar meta tags, Schema.org, landmarks y /llms.txt'],
+  'ux-cro': ['Ejecutar npm run audit:360', 'Revisar hero/CTA above-the-fold, dead clicks y formularios'],
+  'visual-brand': ['Ejecutar npm run audit:360', 'Revisar tipografía, imágenes, overflow y capturas anotadas'],
+  'security-posture': ['Ejecutar npm run audit:360', 'Revisar CSP, Referrer-Policy, Mixed Content y secretos'],
 };
 function suiteKey(suite) { return SUITE_FILES[suite] ? suite : suite.split('-')[0]; }
 function severityFor(suite, name = '', detail = '') {
@@ -300,6 +315,30 @@ async function writeReports() {
   const warningDetails = results
     .filter((r) => r.status === 'warn')
     .map((r) => ({ suite: r.suite, name: r.name, detail: r.detail || '', meta: r.meta || {} }));
+  const audit360Compact = audit360Report ? {
+    overallScore: audit360Report.overallScore,
+    grade: audit360Report.grade,
+    pillars: audit360Report.pillars,
+    cwvSummary: audit360Report.cwvSummary,
+    lifecycle: audit360Report.lifecycle,
+    htmlReport: audit360Report.artifacts?.htmlLatest || 'auditoria-web-latest.html',
+    topFindings: (audit360Report.findings || []).slice(0, 15).map((f) => ({
+      pillar: f.pillar,
+      code: f.code,
+      priority: f.priority,
+      severity: f.severity,
+      title: f.title,
+      detail: f.detail,
+      page: f.page,
+      viewport: f.viewport,
+      selector: f.selector,
+      files: f.files,
+      fix: f.fix,
+      autoApplicable: f.autoApplicable,
+      signature: f.signature,
+      lifecycle: f.lifecycle,
+    })),
+  } : null;
   const report = {
     date: new Date().toISOString(), env: isCert ? 'certificacion' : 'produccion',
     base: BASE, testUser: EMAIL, commit: COMMIT,
@@ -308,8 +347,10 @@ async function writeReports() {
     results, errors, warnings, warningDetails,
     perfSummary,
     personasSkipped: skipPersonas,
+    audit360Skipped: skipAudit360,
+    audit360: audit360Compact,
   };
-  report.coverage = computeCoverage(report, { skipPersonas });
+  report.coverage = computeCoverage(report, { skipPersonas, skipAudit360 });
   // Los fallos de personas no generan actionItems (sus hallazgos ya alimentan
   // el plan), pero el issue de fallos debe explicar por qué el chequeo está en
   // rojo. Se adjuntan aparte para no duplicar propuestas.
@@ -341,6 +382,7 @@ async function writeReports() {
     coverage: report.coverage,
     perfSummary,
     personas: personaReport?.summary || null,
+    audit360: audit360Compact,
   };
   await writeFile(path.join(outDir, `${PREFIX}-${date}.json`), JSON.stringify(report, null, 2));
   await writeFile(path.join(outDir, `${PREFIX}-${date}-action.json`), JSON.stringify(action, null, 2));
@@ -406,7 +448,30 @@ console.log(`\n--- 0. Verificación inicial de conectividad (Smoke Check contra 
   if (!smoke.ok || smoke.status === 404 || smoke.status >= 500) {
     const reason = !smoke.ok ? `sin conexión de red (${smoke.error})` : `HTTP ${smoke.status}`;
     fail('disponibilidad', 'sitio base no accesible (Smoke Check)', `${BASE}/ responde con ${reason}. Abortando suite para prevenir cascada de fallos.`);
-    if (browser) await browser.close().catch(() => {});
+    // ---------------------------------------------------------------- K. Auditoría Web 360°
+if (skipAudit360) {
+  console.log('\n--- K. Auditoría Web 360°: omitida (SKIP_AUDIT360=1) ---');
+} else {
+  console.log(`\n--- K. Auditoría Web 360° (CWV · WCAG 2.2 · SEO/AEO · UX/CRO · Marca · Seguridad) ---`);
+  await section('audit360', async () => {
+    resetEvidence();
+    lastUrl = BASE;
+    audit360Report = await runAudit360({
+      browser,
+      base: BASE,
+      isCert,
+      artifactsDir: outDir,
+      includePsi: !isCert && process.env.SKIP_PSI !== '1',
+      includeAiReview: process.env.AUDIT_AI_REVIEW === '1',
+      quick: true,
+      log: () => {},
+    });
+    for (const r of audit360Report.checks) rec(r.suite, r.name, r.status, r.detail, r.meta);
+    console.log(`  Auditoría 360°: ${audit360Report.overallScore}/100 (${audit360Report.grade}) · ${audit360Report.findings.length} hallazgo(s)`);
+  });
+}
+
+if (browser) await browser.close().catch(() => {});
     await writeReports();
     process.exit(1);
   } else {
@@ -2403,6 +2468,29 @@ if (skipPersonas) {
     }
     const s = personaReport.summary;
     console.log(`  Personas: ${s.passed}/${s.total} limpias · ${s.warned} aviso(s) · ${s.failed} bloqueo(s) · fricción ${s.friction}/100`);
+  });
+}
+
+// ---------------------------------------------------------------- K. Auditoría Web 360°
+if (skipAudit360) {
+  console.log('\n--- K. Auditoría Web 360°: omitida (SKIP_AUDIT360=1) ---');
+} else {
+  console.log(`\n--- K. Auditoría Web 360° (CWV · WCAG 2.2 · SEO/AEO · UX/CRO · Marca · Seguridad) ---`);
+  await section('audit360', async () => {
+    resetEvidence();
+    lastUrl = BASE;
+    audit360Report = await runAudit360({
+      browser,
+      base: BASE,
+      isCert,
+      artifactsDir: outDir,
+      includePsi: !isCert && process.env.SKIP_PSI !== '1',
+      includeAiReview: process.env.AUDIT_AI_REVIEW === '1',
+      quick: true,
+      log: () => {},
+    });
+    for (const r of audit360Report.checks) rec(r.suite, r.name, r.status, r.detail, r.meta);
+    console.log(`  Auditoría 360°: ${audit360Report.overallScore}/100 (${audit360Report.grade}) · ${audit360Report.findings.length} hallazgo(s)`);
   });
 }
 

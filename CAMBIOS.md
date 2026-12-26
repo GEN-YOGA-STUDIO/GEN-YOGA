@@ -32,6 +32,11 @@ npm run cambio -- incidencia "descripción del arreglo" --scope consultas
 - **Contabilidad B:** sin línea propia (mantenimiento mensual)
 - **Informe:** `docs/informes/v19.2.2.md`
 
+### Sin cambio de versión web (herramientas de QA)
+
+- Incorporado sistema propio de **Auditoría Web 360° continua** (`scripts/audit-360.mjs`, `scripts/audit-360-report.mjs`, `scripts/audit-360-ai.mjs`, `.github/workflows/audit-360.yml` y `axe-core` en `devDependencies`) cubriendo 6 pilares (Core Web Vitals + PSI opcional, WCAG 2.2 con `axe-core`, SEO/AEO, UX/CRO, Visual/Marca/Confianza y Seguridad Web), capturas anotadas `#1, #2…`, Issue Lifecycle Ledger e informe HTML interactivo autocontenido (`nightly-reports/auditoria-web-latest.html`).
+- Integrado en el bucle nocturno (`check-nightly-production.mjs`, `nightly-intelligence.mjs`, `nightly-step-summary.mjs`, `analizar-informe-diario.mjs`, `plan-issue.mjs`) y documentado en `docs/NIGHTLY_LOOP.md`. Sin cambios en archivos web desplegables ni en la versión `19.2.2`.
+
 ## v19.2.1 — 25 dic 2026 · Incidencia
 
 - **Descripción:** Ajustes visuales tras auditoría QA en vivo (retratos Silvia y Ángel, logo centrado, rejilla sin huérfana, 7 días sin recorte, paleta cálida y calendario web) (ámbito: ui)

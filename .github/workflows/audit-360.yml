@@ -1,0 +1,102 @@
+name: Auditoría Web 360° (CWV · WCAG 2.2 · SEO/AEO · UX/CRO · Marca · Seguridad)
+
+# Auditoría integral inspirada en ScanWise, Foresight, StackRater y UX Robot.
+# 100% propia, gratuita y sin dependencias de SaaS de pago.
+# Genera un dashboard HTML interactivo con capturas anotadas, Core Web Vitals,
+# violaciones axe-core WCAG 2.2, seguimiento de ciclo de vida y prompts IA.
+#
+# Secretos opcionales (si no existen, funciona igual en modo determinista):
+#   PSI_API_KEY       → cuota ampliada para Google PageSpeed Insights / CrUX
+#   GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY → revisión cualitativa UX/CRO
+
+on:
+  schedule:
+    # Todos los domingos a las 03:00 UTC (04:00/05:00 Europe/Madrid)
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'URL base a auditar'
+        required: false
+        default: 'https://genyoga.studio'
+      include_psi:
+        description: 'Consultar Google PageSpeed Insights / CrUX'
+        required: false
+        type: boolean
+        default: true
+      include_ai_review:
+        description: 'Incluir crítica cualitativa IA (requiere clave LLM en secrets)'
+        required: false
+        type: boolean
+        default: false
+      quick:
+        description: 'Modo rápido (5 páginas principales)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-360
+  cancel-in-progress: false
+
+jobs:
+  audit360:
+    name: Auditoría Web 360°
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PROD_BASE_URL: ${{ inputs.base_url || 'https://genyoga.studio' }}
+      PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Instalar Chromium
+        run: |
+          CORE_VER=$(node -p "require('./node_modules/playwright-core/package.json').version")
+          npx -y playwright@$CORE_VER install --with-deps chromium
+      - name: Ejecutar Auditoría Web 360°
+        id: audit
+        run: |
+          ARGS=(scripts/audit-360.mjs --url "$PROD_BASE_URL")
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.include_psi }}" = "true" ]; then
+            ARGS+=(--psi)
+          fi
+          if [ "${{ inputs.include_ai_review }}" = "true" ]; then
+            ARGS+=(--ai)
+          fi
+          if [ "${{ inputs.quick }}" = "true" ]; then
+            ARGS+=(--quick)
+          fi
+          node "${ARGS[@]}"
+      - name: Publicar resumen en GitHub Actions
+        if: always()
+        run: |
+          MD=$(ls -1t nightly-reports/audit-360-*.md 2>/dev/null | head -n 1 || true)
+          if [ -n "$MD" ] && [ -f "$MD" ]; then
+            cat "$MD" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ⚠️ No se generó el resumen Markdown de Auditoría 360°" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Subir artefacto Auditoría Web 360°
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: auditoria-web-360
+          path: |
+            nightly-reports/auditoria-web-*.html
+            nightly-reports/audit-360-*.json
+            nightly-reports/audit-360-*.md
+            nightly-reports/img/audit360-*.png
+          retention-days: 30
+          if-no-files-found: warn

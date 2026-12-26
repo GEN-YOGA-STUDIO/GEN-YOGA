@@ -18,7 +18,12 @@ export const FAIL_WEIGHT = { high: 22, medium: 7, low: 2 };
 export const WARNING_WEIGHT = {
   data: 0.5, fallback: 3, a11y: 2, seo: 2, pwa: 2, 'deploy-pending': 0.5,
   i18n: 2, infra: 1, flaky: 1, personas: 1, coverage: 4, other: 2,
+  cwv: 1.5, 'a11y-axe': 1.5, 'seo-aeo': 1.5, 'ux-cro': 2, 'visual-brand': 1.5, 'security-posture': 2,
 };
+
+export const AUDIT360_SUITES = [
+  'cwv', 'a11y-axe', 'seo-aeo', 'ux-cro', 'visual-brand', 'security-posture',
+];
 
 export const EXPECTED_SUITES = [
   'disponibilidad', 'seo', 'backend', 'datos', 'privacidad', 'contenido', 'landing',
@@ -88,13 +93,10 @@ function suitePresent(results, expected) {
   return (results || []).some((r) => r.suite === expected || String(r.suite || '').startsWith(`${expected}-`));
 }
 
-export function computeCoverage(fullReport, { skipPersonas = false } = {}) {
-  // El runner ya calcula la cobertura real (incluye SKIP_PERSONAS). Se reutiliza
+export function computeCoverage(fullReport, { skipPersonas = false, skipAudit360 = false } = {}) {
+  // El runner ya calcula la cobertura real (incluye SKIP_PERSONAS y SKIP_AUDIT360). Se reutiliza
   // para que el análisis y el propio informe nunca discrepen.
   if (fullReport?.coverage && Array.isArray(fullReport.coverage.missing)) {
-    // El informe ya calculó su cobertura teniendo en cuenta `personasSkipped`.
-    // Restar la suite otra vez al analizarlo descontaba una suite inexistente y
-    // podía maquillar una cobertura incompleta (p. ej. 18/21 → 18/20).
     const alreadyAdjusted = Boolean(fullReport.personasSkipped);
     const applySkip = skipPersonas && !alreadyAdjusted;
     const missing = applySkip ? fullReport.coverage.missing.filter((s) => s !== 'personas') : fullReport.coverage.missing;
@@ -108,7 +110,9 @@ export function computeCoverage(fullReport, { skipPersonas = false } = {}) {
       totalChecks: Number(fullReport.coverage.totalChecks || fullReport?.summary?.total || 0),
     };
   }
-  const expected = EXPECTED_SUITES.filter((s) => !(skipPersonas && s === 'personas'));
+  const hasAudit360 = Boolean(fullReport?.audit360) && !skipAudit360 && !fullReport?.audit360Skipped;
+  const baseSuites = hasAudit360 ? [...EXPECTED_SUITES, ...AUDIT360_SUITES] : EXPECTED_SUITES;
+  const expected = baseSuites.filter((s) => !(skipPersonas && s === 'personas'));
   const present = expected.filter((s) => suitePresent(fullReport?.results, s));
   const missing = expected.filter((s) => !present.includes(s));
   const total = Number(fullReport?.summary?.total || fullReport?.results?.length || 0);
@@ -196,10 +200,11 @@ export function computeHealth({ action, fullReport, personaReport, previousActio
   let warningPoints = 0;
   for (const [kind, count] of Object.entries(warnings.counts)) {
     if (!count) continue;
-    const pts = Math.min(kind === 'a11y' || kind === 'seo' || kind === 'pwa' ? 6 : 10, count * (WARNING_WEIGHT[kind] || 1));
+    const isSoftExp = ['a11y', 'seo', 'pwa', 'cwv', 'a11y-axe', 'seo-aeo', 'ux-cro', 'visual-brand', 'security-posture'].includes(kind);
+    const pts = Math.min(isSoftExp ? 6 : 10, count * (WARNING_WEIGHT[kind] || 1));
     if (pts > 0) {
       warningPoints += pts;
-      penalties.push({ code: `warn-${kind}`, label: `${count} aviso(s) ${kind}`, points: Math.round(pts * 10) / 10, side: ['a11y', 'seo', 'pwa', 'deploy-pending', 'i18n', 'infra', 'personas'].includes(kind) ? 'experience' : 'functional' });
+      penalties.push({ code: `warn-${kind}`, label: `${count} aviso(s) ${kind}`, points: Math.round(pts * 10) / 10, side: ['a11y', 'seo', 'pwa', 'deploy-pending', 'i18n', 'infra', 'personas', 'cwv', 'a11y-axe', 'seo-aeo', 'ux-cro', 'visual-brand', 'security-posture'].includes(kind) ? 'experience' : 'functional' });
     }
   }
 
@@ -274,6 +279,7 @@ export function computeHealth({ action, fullReport, personaReport, previousActio
     sslDays,
     personas: personaReport?.summary || null,
     personaDeadEnds: personaFailed,
+    audit360: fullReport?.audit360 || action?.audit360 || null,
     newFailures: newFailures.length,
     recurringFailures: recurringFailures.length,
     resolvedFailures: resolvedFailures.length,
@@ -436,6 +442,39 @@ export function buildPlan({ action, fullReport, personaReport, previousAction = 
     });
   }
 
+  // Propuestas accionables de la Auditoría Web 360° (deduplicadas contra a11y/seo existentes).
+  const audit360 = health.audit360;
+  if (audit360?.topFindings?.length) {
+    const catMap = {
+      cwv: 'cwv',
+      'a11y-axe': 'a11y',
+      'seo-aeo': 'seo',
+      'ux-cro': 'ux',
+      'visual-brand': 'visual',
+      'security-posture': 'seguridad',
+    };
+    for (const f of audit360.topFindings) {
+      const cat = catMap[f.pillar] || 'ux';
+      const dupTitle = raw.some((r) => r.category === cat && (normalizeDetail(r.title) === normalizeDetail(f.title) || (f.code && String(r.why || '').toLowerCase().includes(String(f.code).toLowerCase()))));
+      if (dupTitle) continue;
+      push({
+        key: `a360|${f.signature || `${f.pillar}|${f.code}|${f.page}`}`,
+        category: cat,
+        priority: f.priority || 'P2',
+        title: `${f.title} (${f.page})`,
+        why: String(f.detail || '').slice(0, 400),
+        evidence: { url: `${action?.base || fullReport?.base || 'https://genyoga.studio'}${f.page === '/' ? '' : f.page}`, selector: f.selector || '', viewport: f.viewport || '' },
+        files: f.files || filesForCategory(cat),
+        action: f.fix || actionForCategory(cat, f.detail),
+        verify: isCert ? 'npm run audit:360:cert' : 'npm run audit:360',
+        autoApplicable: f.autoApplicable !== false,
+        requires: f.autoApplicable === false ? 'Configuración externa/CDN o revisión manual.' : undefined,
+        risk: f.priority === 'P1' ? 'medium' : 'low',
+        source: 'audit360',
+      });
+    }
+  }
+
   // Datos de prueba insuficientes: una sola propuesta, no cinco ruidos.
   if (health.warnings.data > 0) {
     push({
@@ -532,6 +571,19 @@ export function renderPlanMarkdown(plan) {
   }
   if (h.personas) {
     L.push(`> 🧑‍🤝‍🧑 Personas: ${h.personas.passed}/${h.personas.total} recorridos limpios · fricción media **${h.personas.friction}/100** · ${h.personas.deadEnds} bloqueo(s) · ${h.personas.findings} hallazgo(s).`);
+    L.push('');
+  }
+  if (h.audit360?.pillars) {
+    const lc = h.audit360.lifecycle || {};
+    L.push(`### 🧭 Auditoría Web 360° — **${h.audit360.overallScore}/100 (${h.audit360.grade})**`);
+    L.push('');
+    L.push(`> Ciclo de vida: 🆕 ${lc.new ?? 0} nuevos · 🔁 ${lc.persistent ?? 0} persistentes · ♻️ ${lc.regressed ?? 0} regresiones · ✅ ${lc.resolved ?? 0} resueltos`);
+    L.push('');
+    L.push('| Pilar | Puntuación | P1 | P2 | P3 |');
+    L.push('| :--- | :---: | :---: | :---: | :---: |');
+    for (const [k, p] of Object.entries(h.audit360.pillars)) {
+      L.push(`| ${p.label || k} | **${p.score}/100** | ${p.p1 ?? 0} | ${p.p2 ?? 0} | ${p.p3 ?? 0} |`);
+    }
     L.push('');
   }
   if (h.severity && (h.severity.high || h.severity.medium || h.severity.low)) {

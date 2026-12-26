@@ -251,6 +251,11 @@ if (sslDays !== null && sslDays <= 20) {
 if (health.personas?.deadEnds) {
   lines.push(`4. 🧑‍🤝‍🧑 **Recorridos bloqueados**: ${health.personas.deadEnds} persona(s) no completaron su objetivo; revisa la simulación antes de mirar métricas finas.`);
 }
+if (health.audit360?.pillars) {
+  const a = health.audit360;
+  const lc = a.lifecycle || {};
+  lines.push(`5. 🧭 **Auditoría Web 360°**: **${a.overallScore}/100 (${a.grade})** · 🆕 ${lc.new ?? 0} nuevos · 🔁 ${lc.persistent ?? 0} persistentes · ✅ ${lc.resolved ?? 0} resueltos. Informe visual: \`nightly-reports/${a.htmlReport || 'auditoria-web-latest.html'}\`.`);
+}
 lines.push('');
 
 lines.push('---');
